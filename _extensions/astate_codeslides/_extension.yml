@@ -17,6 +17,7 @@ contributes:
       hide-from-titleSlide: text
       filters:
         - reveal-header
+        - filters/blockquote-lists.lua
       slide-level: 2
       revealjs-plugins:
         - codefocus

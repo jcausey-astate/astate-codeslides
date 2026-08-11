@@ -373,7 +373,12 @@ strong>em,
   opacity: 1.0 !important;
   font-weight: bolder;
   background-color: rgba(dodgerblue, .1);
-  width: 104.5%;  // KLUDGE: want the highlight to match container box width.
+  // KLUDGE: want the highlight to match container box width. The line is a
+  // block child of `code`, so 100% stops inside `code`'s 9px side padding, and
+  // quarto's line-number rule shifts the line 2.1em left. Add both back so the
+  // highlight over-reaches the box on each side; the container clips the rest.
+  // (A percentage can't do this: the shortfall is a fixed size, not a ratio.)
+  width: calc(100% + 18px + 2.1em);
   overflow: hidden;
 }
 
@@ -404,16 +409,36 @@ div.syntax .pseudo { // pseudocode inside a syntax definition
 
 /* Size classes */
 
+/*
+Named sizes use the LaTeX names, anchored at `.normalsize` = 1em.
+Note these are case-sensitive: `.large`, `.Large`, and `.LARGE` are three
+different sizes, exactly as in LaTeX.
+
+At and above normalsize the values are LaTeX's own (10pt base). Below it we
+step evenly by 0.1 down to 0.4 instead: LaTeX's below-normal steps are tight
+(small is only 10% under normal), and on a slide `.small` needs to be a real
+reduction. Scaling the whole ladder to suit would push `.large` below body
+text, so only the lower half departs from LaTeX.
+*/
+
 .tiny {
-  font-size: 0.4em;
+  font-size: 0.400em;
+}
+
+.scriptsize {
+  font-size: 0.500em;
 }
 
 .footnotesize {
-  font-size: 0.55em;
+  font-size: 0.600em;
 }
 
 .small {
-  font-size: 0.7em;
+  font-size: 0.700em;
+}
+
+.normalsize {
+  font-size: 1.000em; // 10pt
 }
 
 .small-40 {
@@ -467,9 +492,30 @@ div.syntax .pseudo { // pseudocode inside a syntax definition
 // ---------------------
 
 .large {
-  font-size: 1.33em;
+  font-size: 1.200em; // 12pt
 }
 
+.Large {
+  font-size: 1.440em; // 14.4pt
+}
+
+.LARGE {
+  font-size: 1.728em; // 17.28pt
+}
+
+.huge {
+  font-size: 2.074em; // 20.74pt
+}
+
+.Huge {
+  font-size: 2.488em; // 24.88pt
+}
+
+.HUGE {
+  font-size: 2.728em; // 27.28pt
+}
+
+/* Legacy, pre-dates the LaTeX ladder above and has no LaTeX equivalent. */
 .larger {
   font-size: 1.50em;
 }
@@ -479,39 +525,39 @@ div.syntax .pseudo { // pseudocode inside a syntax definition
 }
 
 .large-10 {
-  font-size: 1.05em;
+  font-size: 1.10em;
 }
 
 .large-15 {
-  font-size: 1.05em;
+  font-size: 1.15em;
 }
 
 .large-20 {
-  font-size: 1.05em;
+  font-size: 1.20em;
 }
 
 .large-25 {
-  font-size: 1.05em;
+  font-size: 1.25em;
 }
 
 .large-30 {
-  font-size: 1.05em;
+  font-size: 1.30em;
 }
 
 .large-35 {
-  font-size: 1.05em;
+  font-size: 1.35em;
 }
 
 .large-40 {
-  font-size: 1.05em;
+  font-size: 1.40em;
 }
 
 .large-45 {
-  font-size: 1.05em;
+  font-size: 1.45em;
 }
 
 .large-50 {
-  font-size: 1.05em;
+  font-size: 1.50em;
 }
 
 .large-66 {
@@ -528,10 +574,6 @@ div.syntax .pseudo { // pseudocode inside a syntax definition
 
 .large-90 {
   font-size: 1.9em;
-}
-
-.huge {
-  font-size: 2.0em;
 }
 
 .tight p {
