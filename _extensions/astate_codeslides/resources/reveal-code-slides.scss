@@ -260,11 +260,14 @@ p.caption {
 }
 
 /* Key terms are bold, then italic ***term*** or ___term___ or **_term_** */
-/* Or, they have the class 'term' */
+/* Or, they have the class 'term', or are a definition list term. */
+/* font-style is explicit since `.term` and `dt` have no `<em>` of their own. */
 b>i,
 strong>em,
-.term {
+.term,
+.reveal dl dt {
   font-weight: bolder;
+  font-style: italic;
   color: blue;
 }
 
