@@ -252,6 +252,36 @@ local function Div(elem)
     return is_typst and {} or elem
   end
 
+  -- Pseudocode: quoted blocks keep one line per source line.
+  --
+  -- The `.algorithm blockquote { white-space: pre }` rule in the SCSS cannot do
+  -- this on its own: quarto runs pandoc with `wrap: none`, so a soft break is
+  -- written as a space rather than a newline and there is nothing left in the
+  -- HTML for `pre` to preserve. Typst collapses soft breaks to spaces too.
+  -- Promoting them to hard breaks fixes both formats the same way.
+  if has(classes, 'algorithm') then
+    local content = elem.content:walk({
+      BlockQuote = function(quoted)
+        local kept = pandoc.BlockQuote(quoted.content):walk({
+          SoftBreak = function() return pandoc.LineBreak() end,
+        })
+        if not is_typst then
+          return kept
+        end
+        return wrap_blocks(
+          '#block(above: 0.6em, below: 0.4em)[' ..
+          '#text(font: "DejaVu Sans Mono", size: 0.9em)[', kept.content, ']]')
+      end,
+    })
+    if not is_typst then
+      elem.content = content
+      return elem
+    end
+    return wrap_blocks(
+      '#block(width: 100%, stroke: (left: 2pt + rgb("' .. colors.blue ..
+      '")), inset: (left: 0.5em, y: 0.2em), radius: 1pt)[', content)
+  end
+
   if not is_typst then
     return elem
   end
@@ -355,8 +385,63 @@ local function Para(elem)
   return nil
 end
 
+-- Paired half-width columns.  These are written as two sibling divs, so they
+-- have to be merged at the block-list level rather than one Div at a time.
+-- Reveal floats them with CSS; Typst needs an explicit grid.
+local column_pairs = {
+  ['pull-left']        = { 'pull-right',  '47%', '47%' },
+  ['left-column']      = { 'right-column', '49%', '49%' },
+  ['left-column-grey'] = { 'right-column', '49%', '49%' },
+}
+
+local function leading_column(classes)
+  for name, spec in pairs(column_pairs) do
+    if has(classes, name) then
+      return name, spec
+    end
+  end
+  return nil, nil
+end
+
+local function Blocks(blocks)
+  if not is_typst then
+    return nil
+  end
+  local out = pandoc.List()
+  local i = 1
+  while i <= #blocks do
+    local block, following = blocks[i], blocks[i + 1]
+    local merged = false
+    if block.t == 'Div' then
+      local name, spec = leading_column(normalise(block.classes))
+      if spec and following ~= nil and following.t == 'Div'
+          and has(normalise(following.classes), spec[1]) then
+        local left = block.content
+        if name == 'left-column-grey' then
+          left = wrap_blocks(
+            '#text(fill: rgb("' .. colors.grey .. '"))[', left)
+        end
+        out:insert(pandoc.RawBlock('typst', string.format(
+          '#grid(columns: (%s, %s), gutter: 1em, [', spec[2], spec[3])))
+        out:extend(left)
+        out:insert(pandoc.RawBlock('typst', '], ['))
+        out:extend(following.content)
+        out:insert(pandoc.RawBlock('typst', '])'))
+        i = i + 2
+        merged = true
+      end
+    end
+    if not merged then
+      out:insert(block)
+      i = i + 1
+    end
+  end
+  return out
+end
+
 return {
   {
+    Blocks = Blocks,
     Para = Para,
     Span = Span,
     Strong = Strong,
