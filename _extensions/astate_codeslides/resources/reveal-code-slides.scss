@@ -214,13 +214,37 @@ claw back space from that heading and is no longer needed.
   top: calc(100vh - 60px);
 }
 
-.reveal img:not(right) {
+/*
+Images, per STYLE-CONTRACT.md section 7. Default is full width, centred, capped
+to the available slide height. This used to be a hard-coded 50%, which is why
+the same figure came out half-size here and full-size in the PDF.
+
+Size classes scale both caps together so the aspect ratio is preserved by
+`object-fit`. `.small`, `.large` and `.tiny` mean image size here and text size
+on a span or div; the two never apply to the same element. `.img-*` aliases are
+available where the intent needs spelling out.
+*/
+.reveal img {
   display: block;
   margin-left: auto;
   margin-right: auto;
-  width: 50%;
+  width: 100%;
+  max-height: 66vh;
   height: auto;
+  object-fit: contain;
 }
+
+.reveal img.full     { width: 100%; max-height: 66vh; }
+.reveal img.large,
+.reveal img.img-large  { width: 80%; max-height: 53vh; }
+.reveal img.medium   { width: 60%; max-height: 40vh; }
+.reveal img.small,
+.reveal img.img-small  { width: 40%; max-height: 27vh; }
+.reveal img.tiny,
+.reveal img.img-tiny   { width: 25%; max-height: 17vh; }
+
+.reveal img.center { margin-left: auto; margin-right: auto; float: none; }
+.reveal img.left   { margin-left: 0; margin-right: auto; float: none; }
 
 .reveal img.right {
   display: block;
@@ -228,8 +252,6 @@ claw back space from that heading and is no longer needed.
   padding-left: 0.1em;
   margin-right: 0px;
   padding-right: 0px;
-  width: 50%;
-  height: auto;
 }
 
 .reveal aside {
@@ -301,6 +323,25 @@ ol.aside-footnotes li, ul.aside-footnotes li {
   bottom: 38vh;
   left: -7em;
   text-align: left;
+}
+
+/* `.smaller`, per STYLE-CONTRACT.md section 5. */
+.smaller {
+  font-size: 0.85em;
+}
+
+/*
+`.aside`, per STYLE-CONTRACT.md section 6: a grey filled, italic supplementary
+box. Distinct from `.aside-small`, which is a small muted note pinned to the
+bottom of the slide.
+*/
+.reveal .slide div.aside {
+  background-color: #F0F0F0;
+  border-left: 2px solid #B4B4B4;
+  border-radius: 3px;
+  padding: 0.8em;
+  font-size: 0.9em;
+  font-style: italic;
 }
 
 .reveal .slide div.aside-small {
