@@ -439,8 +439,51 @@ local function Blocks(blocks)
   return out
 end
 
+-- `code-line-numbers="3-4"` / `"1,3-5"` / `"1-2|3-4"`.
+--
+-- Reveal walks the `|`-separated groups as reveal steps; a PDF has no steps, so
+-- the union of every group is highlighted at once.  That shows more than
+-- Reveal's final step does, which is the useful reading for printed notes.
+local function parse_line_numbers(spec)
+  local lines = {}
+  for part in spec:gmatch('[^|,]+') do
+    part = part:match('^%s*(.-)%s*$')
+    local from, to = part:match('^(%d+)%s*-%s*(%d+)$')
+    if from then
+      for n = tonumber(from), tonumber(to) do
+        lines[#lines + 1] = n
+      end
+    elseif part:match('^%d+$') then
+      lines[#lines + 1] = tonumber(part)
+    end
+  end
+  return lines
+end
+
+local function CodeBlock(elem)
+  if not is_typst then
+    return nil
+  end
+  local spec = elem.attributes['code-line-numbers']
+  if spec == nil then
+    return nil
+  end
+  local lines = parse_line_numbers(spec)
+  if #lines == 0 then
+    return nil
+  end
+  -- A single-element Typst array needs the trailing comma.
+  local list = '(' .. table.concat(lines, ', ') .. (#lines == 1 and ',)' or ')')
+  return {
+    pandoc.RawBlock('typst', '#astate-code-highlight(' .. list .. ')['),
+    elem,
+    pandoc.RawBlock('typst', ']'),
+  }
+end
+
 return {
   {
+    CodeBlock = CodeBlock,
     Blocks = Blocks,
     Para = Para,
     Span = Span,

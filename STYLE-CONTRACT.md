@@ -183,7 +183,7 @@ Alignment: `.left`, `.center` (default), `.right`.
 |---|---|---|
 | `.clean`, `.noborder` | Strip the code-block border | Same |
 | `.noscroll` | Overflow instead of scrolling | N/A — PDF pages never scroll |
-| `code-line-numbers="3-5"` | Highlight those lines | Highlight those lines |
+| `code-line-numbers="3-5"` | Highlight those lines | Highlight those lines. Reveal walks `\|`-separated groups as reveal steps; the PDF highlights the union of every group at once |
 | `data-code-focus` (codefocus) | Progressive line focus | Flattened: all focused lines highlighted at once |
 | `bash` blocks | Leading `$`/`>` excluded from selection, copy button hidden | N/A — no selection or copy in a PDF |
 
