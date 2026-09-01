@@ -10,13 +10,16 @@ contributes:
         - partials/title-slide.html
       logo: resources/astAte.png
       header-logo: resources/home_grid.svg
-      footer: "{{< meta course >}}"
       link-external-newwindow: true
-      slide-number: true
+      footer: "{{< meta course >}} • {{< meta decktitle >}}"
+      slide-number: c/t
+      progress: true
       title-as-header: true
       hide-from-titleSlide: text
       filters:
         - reveal-header
+        - at: pre-quarto
+          path: filters/slide-header.lua
         - filters/blockquote-lists.lua
       slide-level: 2
       revealjs-plugins:

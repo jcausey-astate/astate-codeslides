@@ -5,7 +5,8 @@ $presentation-font-smaller: 0.80;
 $presentation-block-margin: 6pt;
 $scarlet: #cc092f;
 $text-muted: #5a5a5a;
-$grey: #777;
+$grey: #6B6E6C;
+$astate-gray: #6B6E6C;
 
 /*-- scss:rules --*/
 
@@ -22,30 +23,60 @@ body {
   border-top: 1.75em solid $scarlet;
 }
 
+/*
+Header banner: [logo] slide title .......... N / M
+
+The bundled reveal-header ships a five-column grid (logo/sc/ht/sb/sn) built for
+a centred deck title with section and subsection titles flanking it. We carry
+the slide's own title instead (see filters/slide-header.lua), so collapse the
+grid to three columns and drop the unused section slots.
+*/
+div.reveal-header {
+  grid-template-columns: auto 1fr auto !important;
+  grid-template-areas: "logo ht sn" !important;
+  column-gap: 0.6em;
+}
+
+.reveal-header .sc-title,
+.reveal-header .sb-title {
+  display: none !important;
+}
+
 .reveal-header .header-logo img {
   height: auto;
   max-width: 1.28em !important;
   padding-top: 0 !important;
   margin-top: -0.1em !important;
+  cursor: pointer;
 }
 
-.reveal-header .title-text {
-  min-width: 20em;
+.reveal-header .header-text p {
+  text-align: left !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .reveal-header * {
   max-height: 1.7em;
   color: white !important;
-  font-size: .75em !important;
+  font-size: .8em !important;
+  font-weight: 600;
 }
 
-// .reveal-header p {
-//   color: white !important;
-// }
-
-.slide-number {
-  font-size: 0.9em !important;
+div.reveal.has-logo div.slide-number {
+  font-size: 0.62em !important;
+  font-weight: 400;
   padding-top: 0 !important;
+  padding-right: 0.6em;
+  justify-self: end !important;
+}
+
+/* Keep `N / M` on one line; the grid column sizes to it. */
+.reveal-header .slide-number,
+.reveal-header .slide-number * {
+  white-space: nowrap !important;
+  max-height: none !important;
 }
 
 .hide {
@@ -105,13 +136,36 @@ div.sourceCode {
   background-color: white;
 }
 
+/*
+Footer: `course - decktitle` as plain grey text with the progress bar beneath,
+matching the Typst format. (It used to be white text on a solid grey band.)
+*/
 .reveal .footer {
   position: fixed;
-  top: calc(100vh - 20px);
-  /* negative value of footer height */
-  height: 30px;
+  top: calc(100vh - 26px);
+  height: 26px;
   clear: both;
-  background-color: rgb(95, 95, 95);
+  background-color: transparent;
+  text-align: left;
+  padding-left: 0.6em;
+}
+
+/*
+Progress bar pinned to the very bottom, scarlet on grey.
+
+`position: fixed` rather than reveal's own `absolute`: the scarlet `body`
+border-top above makes `.reveal` taller than the viewport, so a bar anchored to
+the bottom of `.reveal` lands below the fold.
+*/
+.reveal .progress {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  color: $scarlet;
+  background-color: $astate-gray;
+  z-index: 6;
 }
 
 span.textbook-intro {
@@ -121,9 +175,10 @@ span.textbook-intro {
 }
 
 .footer p {
-  padding-top: 0.4em;
-  font-size: 0.5em;
-  color: whitesmoke;
+  padding-top: 0.25em;
+  font-size: 0.46em;
+  color: $astate-gray;
+  text-align: left;
 }
 
 .reveal .slide-logo {
@@ -131,9 +186,22 @@ span.textbook-intro {
   // z-index: 9999;
 }
 
-/* push top of text toward top of screen */
-.reveal .slide {
-  margin-top: -1em;
+/*
+The slide title is shown in the header banner, so suppress the in-body copy and
+let the content start at the top. The old `margin-top: -1em` nudge existed to
+claw back space from that heading and is no longer needed.
+*/
+.reveal .slides > section > section.slide.level2 > h2:first-child,
+.reveal .slides > section.slide.level2 > h2:first-child {
+  display: none;
+}
+
+/* Section divider slides (`#`): large centred scarlet title, bare banner. */
+.reveal .slides section.title-slide.level1 > h1 {
+  color: $scarlet;
+  text-align: center;
+  font-size: 2.2em;
+  line-height: 1.1em;
 }
 
 /* Get the hamburger button out of the way of the footer line */
