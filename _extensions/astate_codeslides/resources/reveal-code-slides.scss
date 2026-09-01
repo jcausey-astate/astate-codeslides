@@ -507,6 +507,25 @@ pseudocode font for `.algorithm` is set separately below.
   font-weight: bolder;
 }
 
+/*
+List markers: three squares in an L, matching the Typst format's
+astate-bullet-1/2/3. Levels 4 and deeper reuse the level-3 marker, as they do
+there. Drawn as an SVG list-style-image rather than via ::marker, which does not
+take a background image.
+*/
+.reveal ul {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 2 2'%3E%3Cpath d='M0 0h1v1H0zM1 0h1v1H1zM0 1h1v1H0z' fill='%23990022'/%3E%3C/svg%3E");
+}
+
+.reveal ul ul {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 2 2'%3E%3Cpath d='M0 0h1v1H0zM1 0h1v1H1zM0 1h1v1H0z' fill='%23CC092F'/%3E%3C/svg%3E");
+}
+
+.reveal ul ul ul,
+.reveal ul ul ul ul {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 2 2'%3E%3Cpath d='M0 0h1v1H0zM1 0h1v1H1zM0 1h1v1H0z' fill='%23E64068'/%3E%3C/svg%3E");
+}
+
 /* Code highlights */
 
 .reveal div.sourceCode pre code.has-line-highlights > span:not(.highlight-line){
