@@ -20,6 +20,7 @@ contributes:
         - reveal-header
         - at: pre-quarto
           path: filters/slide-header.lua
+        - filters/astate-slide-classes.lua
         - filters/blockquote-lists.lua
       slide-level: 2
       revealjs-plugins:

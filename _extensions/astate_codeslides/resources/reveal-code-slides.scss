@@ -95,10 +95,15 @@ pre code:not(.sourceCode) {
   border-radius: 0.2em;
   font-family: var(--r-code-font);
 }
-div.noborder *{
+/*
+`.clean` and `.noborder` are synonyms (STYLE-CONTRACT.md section 9); the shared
+filter normalises `.noborder` to `.clean`, so both rules key off `.clean`.
+`.noborder` is kept as a selector for decks that predate the filter.
+*/
+div.clean *, div.noborder * {
   border: none !important;
 }
-div.clean > pre code:not(.sourceCode), div.noborder > pre code {
+div.clean > pre code, div.noborder > pre code {
   border: none;
   line-height: 1.33em;
 }
@@ -426,7 +431,13 @@ strong>em,
   min-height: 100% !important;
 }
 
-.tt {
+/*
+`.tt` and `.mono` are synonyms (STYLE-CONTRACT.md section 4). `.mono` used to
+lead with 'Yanone Kaffeesatz', which is a condensed sans, not a monospace face,
+so the two classes rendered differently. Both now use the monospace stack; the
+pseudocode font for `.algorithm` is set separately below.
+*/
+.tt, .mono {
   font-family: 'Courier New', Courier, monospace;
 }
 
@@ -714,9 +725,6 @@ div.algorithm {
   padding-left: 0.2em;
 }
 
-.mono {
-  font-family: 'Yanone Kaffeesatz', 'Courier New', 'Ubuntu Mono', monospace;
-}
 
 .vertical-center {
   margin: 0;
