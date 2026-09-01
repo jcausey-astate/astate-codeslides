@@ -3,17 +3,22 @@
 A Quarto `revealjs` format for code-heavy lecture slides, with A-State branding
 and a set of authoring shortcuts layered on top of vanilla Quarto.
 
+It is the Reveal half of a pair. The other is
+[astate-cs-pdf-slides](https://github.com/jcausey-astate/astate-cs-pdf-slides),
+a Typst-backed PDF format. **The two implement the same authoring vocabulary**,
+specified in [STYLE-CONTRACT.md](STYLE-CONTRACT.md), so a deck written here
+renders equivalently as a PDF — author and preview in Reveal, then switch
+`format:` when you want print-ready slides.
+
 ## Installing
 
 ```bash
 quarto use template jcausey-astate/astate-codeslides
 ```
 
-This will install the extension and create an example qmd file that you can use as a starting place for your article.
+This installs the extension and creates an example qmd file to start from.
 
 ## Using
-
-In a slide deck:
 
 ```yaml
 ---
@@ -23,101 +28,138 @@ format: astate_codeslides-revealjs
 ---
 ```
 
-`course` is rendered in the footer bar. `textbook` (optional) is rendered on the
-title slide with a 📚 marker. Slide level is 2, so each `##` starts a new slide.
+Place slide decks in the `content` directory, or change `contents:` in
+`template.qmd` to point at wherever your slides live.
 
-Place Quarto revealjs format slide decks in the "content" directory (or change `contents: "content/*.qmd"`) in the "template.qmd" file to point to your actual slides directory.
+## Slide structure
 
-## Example
+| Syntax | Result |
+|---|---|
+| `#` | Section-divider slide: large centred scarlet title |
+| `##` | **New slide.** The title goes in the scarlet banner, not the body |
+| `---` | New slide with no title; inherits the previous slide's banner |
+| `###`+ | Subheading inside the slide |
 
-Here is the source code for a minimal sample document: [template.qmd](template.qmd).
+## Metadata
 
-You should probably save this as your "index.qmd" or similar -- it should probably be the first page shown when you load your site.
+`title`, `subtitle`, `author`, `institute`, `date`, `textbook` (shown on the
+title slide with a 📚 marker), `course` (footer), and `decktitle` (footer,
+defaults to `title`).
 
----
+## Chrome
+
+- Scarlet banner across the top carrying the slide's own title, the home-button
+  logo, and an `N / M` counter.
+- Footer showing `course • decktitle`, with a scarlet progress bar along the
+  bottom edge.
+- The banner logo is a **home button** — clicking it goes up one level, back to
+  the deck index built by `template.qmd`. The PDF format has no navigation
+  chrome, which is the one place the two formats deliberately differ.
+- A `@media print` block that scales slides to fill the page and hides chrome.
 
 ## What this format adds
 
-### Branding and chrome
+Every class below is specified in [STYLE-CONTRACT.md](STYLE-CONTRACT.md) and
+behaves the same way in the PDF format.
 
-- Scarlet top bar, A-State logo, and a footer showing the deck's `course` field.
-- The slide title is repeated in a persistent header banner (via
-  [reveal-header](https://github.com/shafayetShafee/reveal-header)).
-- The header logo is a **home button** — clicking it navigates up one level, back
-  to the deck index built by `template.qmd`.
-- A custom title slide supporting `subtitle`, `textbook`, `author`, `institute`,
-  and `date`.
-- A `@media print` block that scales slides to fill the page and hides chrome.
+### Text and emphasis
+
+- `**_term_**`, `***term***`, `[term]{.term}` and definition-list terms all
+  render as a **key term**: bold, italic, blue. Order matters — `_**text**_` is
+  plain bold-italic, not a key term.
+- Colours: `.red` `.green` `.blue` `.lightblue` `.orange` `.purple` `.grey`
+  `.yellow`
+- Highlights: `.highlight-red` `-green` `-blue` `-orange` `-purple` `-grey`
+  `-yellow`, with `.bg-highlight-*` as aliases
+- `.tt` / `.mono` for monospace, `.bold` for bolder weight
+
+### Sizing
+
+Named sizes use the LaTeX names, anchored at `.normalsize` = 1em.
+**These are case-sensitive**, exactly as in LaTeX: `.large`, `.Large` and
+`.LARGE` are three different sizes.
+
+| Class | Size | LaTeX (10pt base) |
+|---|---|---|
+| `.tiny` | 0.400em | — |
+| `.scriptsize` | 0.500em | — |
+| `.footnotesize` | 0.600em | — |
+| `.small` | 0.700em | — |
+| `.normalsize` | 1.000em | 10pt |
+| `.large` | 1.200em | 12pt |
+| `.Large` | 1.440em | 14.4pt |
+| `.LARGE` | 1.728em | 17.28pt |
+| `.huge` | 2.074em | 20.74pt |
+| `.Huge` | 2.488em | 24.88pt |
+| `.HUGE` | 2.728em | 27.28pt |
+
+At and above `.normalsize` these are LaTeX's own values. Below it they step
+evenly by 0.1 instead — LaTeX's below-normal steps are too tight to be useful
+on a slide, where `.small` needs to be a real reduction.
+
+`.larger` (1.50em) is retained from before the ladder and has no LaTeX
+equivalent. Numeric forms: `.small-40`…`.small-95` set size to that percentage
+of normal; `.large-5`…`.large-90` set it that percentage *above* normal.
+`.tight`, `.morespace` and `.smaller` adjust density.
 
 ### Code
 
 - `.clean` / `.noborder` — strip the border from a code block.
 - `.noscroll` — let a long block overflow instead of scrolling.
-- `.algorithm` — blue left rule; block quotes inside it render as monospace
-  pseudocode, preserving newlines while still allowing bold and italics.
+- `.algorithm` — blue left rule; block quotes inside render as monospace
+  pseudocode, one line per source line, while still allowing bold and italics.
 - `.syntax` — italic grammar/syntax specifications; `.pseudo` marks placeholder
   text within them.
-- Line focus via [codefocus](https://github.com/reuning/codefocus)
-  (`data-code-focus`), restyled to keep unfocused lines fully legible.
+- `code-line-numbers="3-5"` highlights those lines, and line focus is available
+  via [codefocus](https://github.com/reuning/codefocus) (`data-code-focus`).
 - In `bash` blocks, leading `$`/`>` prompts are excluded from selection so
   copying gets just the command, and the copy button is hidden.
 - Code blocks are capped at `66vh` and scroll internally.
 
-### Text and emphasis
+### Blocks
 
-- `**_term_**`:  Key Term - bold *outside*, italic *inside* — renders as a blue **key
-  term**; `[term]{.term}` does the same explicitly.
-  - `***term***` also renders as a Key Term.
-  - `_**text**_` (italic outside, bold inside) stays plain bold-italic. Use it
-    when you want emphasis without the key-term styling.
-- Colors: `.red` `.blue` `.lightblue` `.green` `.orange` `.purple` `.grey`
-- Background highlights: `.highlight-red` `.highlight-green` `.highlight-blue`
-  `.highlight-orange` `.highlight-yellow` (and `.bg-highlight-*` aliases).
-- Semantic blocks: `.example` `.example-good` `.example-bad` `.brightquote`
-- `.tt` / `.mono` for monospace, `.bold` for bolder weight.
+`.example` `.example-good` `.example-bad` `.brightquote` — tinted blocks.
+`.aside` — a filled supplementary box. `.aside-small` — a small muted note at
+the bottom of the slide. `.footnotes` — an unnumbered note at the bottom.
+`.inverse` — dark slide. `.nolines` — a table with no rules at all.
 
-### Sizing
+### Images
 
-- Named sizes use the LaTeX names, anchored at `.normalsize` = 1em.
-  **These are case-sensitive**, exactly as in LaTeX: `.large`, `.Large`, and
-  `.LARGE` are three different sizes.
+Centred and full width by default, capped to the available slide height.
 
-  | Class | Size | LaTeX (10pt base) |
-  |---|---|---|
-  | `.tiny` | 0.400em | — |
-  | `.scriptsize` | 0.500em | — |
-  | `.footnotesize` | 0.600em | — |
-  | `.small` | 0.700em | — |
-  | `.normalsize` | 1.000em | 10pt |
-  | `.large` | 1.200em | 12pt |
-  | `.Large` | 1.440em | 14.4pt |
-  | `.LARGE` | 1.728em | 17.28pt |
-  | `.huge` | 2.074em | 20.74pt |
-  | `.Huge` | 2.488em | 24.88pt |
-  | `.HUGE` | 2.728em | 27.28pt |
+| Class | Width |
+|---|---|
+| `.full` (default) | 100% |
+| `.large` / `.img-large` | 80% |
+| `.medium` | 60% |
+| `.small` / `.img-small` | 40% |
+| `.tiny` / `.img-tiny` | 25% |
 
-  At and above `.normalsize` these are LaTeX's own values. Below it they step
-  evenly by 0.1 instead — LaTeX's below-normal steps are too tight to be useful
-  on a slide, where `.small` needs to be a real reduction.
-
-  `.larger` (1.50em) is retained from before the ladder and has no LaTeX
-  equivalent.
-- Numeric: `.small-40` … `.small-95` sets size to that percentage of normal
-  (`.small-70` = 0.70em); `.large-5` … `.large-90` sets size that percentage
-  *above* normal (`.large-25` = 1.25em).
-- `.tight` and `.morespace` adjust spacing between paragraphs and list items.
+Alignment: `.left`, `.center` (default), `.right`.
 
 ### Layout
 
-- `.pull-left` / `.pull-right` — paired half-width floats.
-- `.left-column` / `.right-column` / `.left-column-grey` — full-height columns.
-- `.vertical-center` / `.middle` — vertically center content on the slide.
-- `.inverse` — dark slide.
-- `img.right` — float an image right at half width.
-- `.nolines` — table with no rules at all.
+`.columns` with `.column width="N%"`, `.pull-left` / `.pull-right`,
+`.left-column` / `.right-column` / `.left-column-grey`, and
+`.vertical-center` / `.middle`.
 
 ### Notes and footnotes
 
-- `.aside-small` for small, bottom-anchored asides.
-- Footnotes are shrunk and pinned to the bottom of the slide; unnumbered
-  footnotes are supported via a `.footnotes` div or span.
+Footnotes are shrunk and pinned to the bottom of the slide. Unnumbered
+footnotes are supported via a `.footnotes` div or span.
+
+## Reveal-only features
+
+`::: {.incremental}`, `.fragment`, the `. . .` pause marker, `::: {.notes}`
+speaker notes, transitions and animations work here and are flattened or
+dropped in the PDF rather than leaking into it.
+
+## Known limitations
+
+- Leading indentation inside an `.algorithm` quote is lost — pandoc strips it
+  from the document before either format sees it.
+
+## Example
+
+A minimal starting document: [template.qmd](template.qmd). Save it as
+`index.qmd` or similar — it should be the first page shown when the site loads.
