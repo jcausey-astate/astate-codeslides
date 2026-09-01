@@ -44,6 +44,36 @@ local highlights = {
 }
 
 local KEY_TERM = '#0000FF'
+local TEXT_MUTED = '#5A5A5A'
+
+-- Size ladder, per STYLE-CONTRACT.md section 5.  LaTeX names at and above
+-- normalsize; below it the steps are even tenths, because LaTeX's below-normal
+-- steps are too tight to be a real reduction on a slide.
+local sizes = {
+  tiny         = 0.400,
+  scriptsize   = 0.500,
+  footnotesize = 0.600,
+  small        = 0.700,
+  normalsize   = 1.000,
+  large        = 1.200,
+  Large        = 1.440,
+  LARGE        = 1.728,
+  huge         = 2.074,
+  Huge         = 2.488,
+  HUGE         = 2.728,
+  larger       = 1.500,
+  smaller      = 0.850,
+}
+
+-- Tinted semantic blocks.  Reveal draws these as translucent overlays; these
+-- are the same colours composited onto white, so both formats match on a white
+-- slide.
+local block_fills = {
+  ['example']      = '#E6F3F8',
+  ['example-good'] = '#D2F5B9',
+  ['example-bad']  = '#F7DAE0',
+  ['brightquote']  = '#FFE9BF',
+}
 
 -- Class aliases, normalised so both formats see one spelling.
 local alias = {
@@ -98,6 +128,47 @@ local function has(classes, name)
   return false
 end
 
+-- Named size, or the numeric `.small-NN` / `.large-NN` forms.
+local function size_of(classes)
+  for _, c in ipairs(classes) do
+    if sizes[c] then
+      return sizes[c]
+    end
+    local down = c:match('^small%-(%d+)$')
+    if down then
+      return tonumber(down) / 100
+    end
+    local up = c:match('^large%-(%d+)$')
+    if up then
+      return 1 + tonumber(up) / 100
+    end
+  end
+  return nil
+end
+
+-- Build the argument list for a Typst `text(...)` call from a set of classes.
+-- Properties compose, so `[x]{.red .large .bold}` is one call with three args.
+local function text_args(classes)
+  local args = pandoc.List()
+  local size = size_of(classes)
+  if size then
+    args:insert(string.format('size: %sem', size))
+  end
+  for name, value in pairs(colors) do
+    if has(classes, name) then
+      args:insert('fill: rgb("' .. value .. '")')
+      break
+    end
+  end
+  if has(classes, 'bold') then
+    args:insert('weight: "bold"')
+  end
+  if has(classes, 'tt') then
+    args:insert('font: "DejaVu Sans Mono"')
+  end
+  return args
+end
+
 local function key_term(content)
   return wrap_inlines(
     '#text(fill: rgb("' .. KEY_TERM .. '"), weight: "bold", style: "italic")[',
@@ -128,30 +199,32 @@ local function Span(elem)
     return elem.content
   end
 
-  for name, bg in pairs(highlights) do
-    if has(classes, 'highlight-' .. name) then
-      return wrap_inlines('#highlight(fill: rgb("' .. bg .. '"))[', elem.content)
-    end
-  end
-
   if has(classes, 'term') then
     return key_term(elem.content)
   end
 
-  if has(classes, 'tt') then
-    return wrap_inlines('#text(font: "DejaVu Sans Mono")[', elem.content)
+  -- `.pseudo` marks a placeholder inside a `.syntax` block.
+  if has(classes, 'pseudo') then
+    return wrap_inlines(
+      '#highlight(fill: rgb("#EAF2FC"), extent: 1pt)[#text(' ..
+      'style: "italic", size: 0.9em, fill: rgb("#1A5490"))[', elem.content, ']]')
   end
 
-  if has(classes, 'bold') then
-    return wrap_inlines('#text(weight: "bold")[', elem.content)
+  local content = elem.content
+  local args = text_args(classes)
+  if #args > 0 then
+    content = wrap_inlines('#text(' .. table.concat(args, ', ') .. ')[', content)
   end
 
-  for name, value in pairs(colors) do
-    if has(classes, name) then
-      return wrap_inlines('#text(fill: rgb("' .. value .. '"))[', elem.content)
+  for name, bg in pairs(highlights) do
+    if has(classes, 'highlight-' .. name) then
+      return wrap_inlines('#highlight(fill: rgb("' .. bg .. '"))[', content)
     end
   end
 
+  if #args > 0 then
+    return content
+  end
   return elem
 end
 
@@ -183,8 +256,55 @@ local function Div(elem)
     return elem
   end
 
-  if has(classes, 'smaller') then
-    return wrap_blocks('#text(size: 0.85em)[', elem.content)
+  -- A tinted semantic block, optionally also carrying text properties.
+  for name, fill in pairs(block_fills) do
+    if has(classes, name) then
+      local inner = elem.content
+      local args = text_args(classes)
+      if #args > 0 then
+        inner = wrap_blocks('#text(' .. table.concat(args, ', ') .. ')[', inner)
+      end
+      return wrap_blocks(
+        '#block(width: 100%, fill: rgb("' .. fill .. '"), inset: 0.6em, ' ..
+        'radius: 2pt)[', inner)
+    end
+  end
+
+  -- A small muted note anchored to the bottom of the slide.
+  if has(classes, 'aside-small') then
+    return wrap_blocks(
+      '#place(bottom + left, block(width: 100%)[' ..
+      '#text(size: 0.575em, fill: rgb("' .. TEXT_MUTED .. '"))[', elem.content,
+      ']])')
+  end
+
+  -- Vertically centre the block on the slide.
+  if has(classes, 'vertical-center') or has(classes, 'middle') then
+    local inner = elem.content
+    if has(classes, 'middle') then
+      inner = wrap_blocks('#align(center)[', inner)
+    end
+    local out = pandoc.List({ pandoc.RawBlock('typst', '#v(1fr)') })
+    out:extend(inner)
+    out:insert(pandoc.RawBlock('typst', '#v(1fr)'))
+    return out
+  end
+
+  -- A table with no rules at all.
+  if has(classes, 'nolines') then
+    return wrap_blocks('#[#set table(stroke: none);', elem.content)
+  end
+
+  -- Grammar/syntax specification: italic, in the code font.
+  if has(classes, 'syntax') then
+    return wrap_blocks(
+      '#block(above: 0.5em, below: 0.5em)[#text(font: "DejaVu Sans Mono", ' ..
+      'style: "italic", fill: rgb("#1A5490"))[', elem.content, ']]')
+  end
+
+  local args = text_args(classes)
+  if #args > 0 then
+    return wrap_blocks('#text(' .. table.concat(args, ', ') .. ')[', elem.content)
   end
 
   if has(classes, 'aside') then

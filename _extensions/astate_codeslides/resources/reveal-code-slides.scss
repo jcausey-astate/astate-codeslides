@@ -344,60 +344,79 @@ strong>em,
   color: blue;
 }
 
-/* colors for highlighting text */
+/*
+Foreground colours, per STYLE-CONTRACT.md section 3. These are the curated
+values shared with the Typst format; they used to be CSS keywords (`blue`,
+`darkgreen`, `orange`, `purple`), which are harsher projected and did not match
+the PDF. Key terms keep pure blue and are deliberately a different blue from
+`.blue` -- see the note in the contract.
+*/
 .red {
   color: $scarlet;
 }
 
 .blue {
-  color: blue;
+  color: #1A5490;
 }
 
 .lightblue {
-  color: cornflowerblue;
+  color: #6495ED;
 }
 
 .green {
-  color: darkgreen;
+  color: #22AA22;
 }
 
 .orange {
-  color: orange;
+  color: #FF8C00;
 }
 
 .purple {
-  color: purple;
+  color: #9370DB;
 }
 
-.grey {
-  color: $grey;
+.grey, .gray {
+  color: $astate-gray;
 }
 
-/* Highlight text that isn't part of a fragment (fragment highlight has another behavior in Reveal.js) */
-.highlight-red:not(.fragment),
-.bg-highlight-red {
-  background-color: rgba($scarlet, .1);
+.yellow {
+  color: #FFD700;
 }
 
-.highlight-green:not(.fragment),
-.bg-highlight-green {
-  background-color: rgba(green, .1);
+/*
+Background highlights, per STYLE-CONTRACT.md section 3. Solid tints shared with
+the Typst format, replacing the translucent overlays these used to be.
+
+`:not(.fragment)` is still required: in Reveal a `.fragment.highlight-blue`
+recolours the text when the step is reached, and must not pick up a background.
+The shared filter flattens that case the same way for the PDF.
+*/
+.highlight-red:not(.fragment) {
+  background-color: #FFE0E6;
 }
 
-.highlight-blue:not(.fragment),
-.bg-highlight-blue {
-  background-color: rgba(blue, .1);
+.highlight-green:not(.fragment) {
+  background-color: #E0FFE0;
 }
 
-.highlight-orange:not(.fragment),
-.bg-highlight-orange {
-  background-color: rgba(orange, .25);
+.highlight-blue:not(.fragment) {
+  background-color: #D6F5FF;
 }
 
-.highlight-yellow:not(.fragment),
-.bg-highlight-yellow,
-.highlight {
-  background-color: rgba(yellow, .25);
+.highlight-orange:not(.fragment) {
+  background-color: #FFE8CC;
+}
+
+.highlight-purple:not(.fragment) {
+  background-color: #F0E6FF;
+}
+
+.highlight-grey:not(.fragment) {
+  background-color: #E8E8E8;
+}
+
+.highlight-yellow:not(.fragment) {
+  background-color: #FFFACD;
 }
 
 .reveal .slide section .fragment.highlight-blue.visible {
@@ -410,20 +429,22 @@ strong>em,
 }
 
 /* Other special treatments */
+/* Tinted semantic blocks, per STYLE-CONTRACT.md section 6. Solid values, the
+   same colours the Typst format composites onto white. */
 .example-bad {
-  background-color: rgba(204, 9, 47, 0.15);
+  background-color: #F7DAE0;
 }
 
 .example-good {
-  background-color: rgba(106, 221, 21, 0.30);
+  background-color: #D2F5B9;
 }
 
 .example {
-  background-color: rgba(173, 216, 230, 0.30);
+  background-color: #E6F3F8;
 }
 
 .brightquote {
-  background-color: rgba(255, 165, 0, 0.25);
+  background-color: #FFE9BF;
 }
 
 .noscroll, .noscroll * {
