@@ -125,7 +125,9 @@ the bottom of the slide. `.footnotes` — an unnumbered note at the bottom.
 
 ### Images
 
-Centred and full width by default, capped to the available slide height.
+Centred and full width by default, capped to 66% of the slide height.
+Both formats use a 16:9 slide and the same content column, so a width
+means the same thing in each.
 
 | Class | Width |
 |---|---|

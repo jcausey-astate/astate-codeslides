@@ -19,7 +19,7 @@ and links inside a coloured span were destroyed, and a definition body
 containing a list collapsed into a run-on paragraph.
 ]]--
 
--- Tokens, per STYLE-CONTRACT.md section 3.
+-- Tokens, per STYLE-CONTRACT.md section 4.
 local colors = {
   red       = '#CC092F',
   green     = '#22AA22',
@@ -46,7 +46,7 @@ local highlights = {
 local KEY_TERM = '#0000FF'
 local TEXT_MUTED = '#5A5A5A'
 
--- Size ladder, per STYLE-CONTRACT.md section 5.  LaTeX names at and above
+-- Size ladder, per STYLE-CONTRACT.md section 6.  LaTeX names at and above
 -- normalsize; below it the steps are even tenths, because LaTeX's below-normal
 -- steps are too tight to be a real reduction on a slide.
 local sizes = {

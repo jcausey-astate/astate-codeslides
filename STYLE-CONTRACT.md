@@ -32,7 +32,28 @@ both sides · **N/A** impossible in that format by nature.
 A `##`-per-slide deck must produce the **same number of slides** in both
 formats. `tools/slide-count.py` asserts this.
 
-## 2. Chrome
+## 2. Slide geometry
+
+Both formats are **16:9**, with the same content column, so a width means the
+same thing in each. `tools/image-parity.py` checks this from real output.
+
+| | Reveal | Typst |
+|---|---|---|
+| Slide | 1244 × 700 | `presentation-16-9` (297 × 167 mm) |
+| Content column | 90.24% of slide width, centred | 90.24% (page width less the `x: 2em` margin) |
+| Image height cap (`.full`) | 66% of slide height | 66% (110 mm) |
+
+Reveal's default deck is 1050 × 700, which is 3:2. Nothing can be matched across
+two different slide aspects, so the deck is widened to 1244 rather than
+shortened — shortening would have changed how much text fits on a slide and
+thrown off the body size calibrated in §11.
+
+`auto-stretch` is off in the Reveal format. Quarto otherwise adds `.r-stretch`
+to an image that is alone on a slide, and Reveal then writes an **inline**
+width and height onto it, which overrides every size class — `.medium`,
+`.small` and `.tiny` all rendered at the same width.
+
+## 4. Chrome
 
 | Element | Reveal | Typst |
 |---|---|---|
@@ -48,7 +69,7 @@ Title slide fields, both formats: `title`, `subtitle`, `textbook` (📚 marker),
 Metadata: `course` (footer), `decktitle` (footer, defaults to `title`),
 `textbook` (title slide).
 
-## 3. Color tokens
+## 4. Color tokens
 
 These are the canonical values. Both implementations carry them literally;
 `tools/check-tokens.py` verifies neither has drifted from this table.
@@ -90,7 +111,7 @@ These are the canonical values. Both implementations carry them literally;
 `.bg-highlight-*` is an alias for every `.highlight-*`. `.highlight` alone means
 `.highlight-yellow`.
 
-## 4. Text and emphasis
+## 5. Text and emphasis
 
 | Syntax / class | Meaning |
 |---|---|
@@ -102,7 +123,7 @@ These are the canonical values. Both implementations carry them literally;
 | `.tt`, `.mono` | Monospace |
 | `.bold` | Bolder weight |
 
-## 5. Size ladder
+## 6. Size ladder
 
 LaTeX names, anchored at `.normalsize` = 1em, **case-sensitive**: `.large`,
 `.Large`, `.LARGE` are three different sizes.
@@ -133,7 +154,7 @@ Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
 > element, so both meanings coexist; `.img-small`, `.img-large`, `.img-tiny`
 > are unambiguous aliases for the image sense.
 
-## 6. Blocks
+## 7. Blocks
 
 | Class | Meaning |
 |---|---|
@@ -151,7 +172,7 @@ Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
 | `.footnotes` | Unnumbered note at the slide bottom, styled like a footnote entry; sits above any numbered footnotes |
 | `.nolines` | Table with no rules at all |
 
-## 7. Images
+## 8. Images
 
 Default: **100% width**, centered, preserving aspect ratio, capped to the
 available content height.
@@ -167,7 +188,7 @@ available content height.
 
 Alignment: `.left`, `.center` (default), `.right`.
 
-## 8. Layout
+## 9. Layout
 
 | Class | Meaning |
 |---|---|
@@ -177,7 +198,7 @@ Alignment: `.left`, `.center` (default), `.right`.
 | `.left-column-grey` | Full-height column, grey text |
 | `.vertical-center` / `.middle` | Vertically center on the slide |
 
-## 9. Code
+## 10. Code
 
 | Class / attribute | Reveal | Typst |
 |---|---|---|
@@ -190,7 +211,7 @@ Alignment: `.left`, `.center` (default), `.right`.
 Code blocks are capped at 66vh in Reveal and scroll internally; in Typst they
 are capped to the content height.
 
-## 10. Reveal-only features and their PDF fallbacks
+## 11. Reveal-only features and their PDF fallbacks
 
 These have no PDF equivalent. The Typst side must **flatten** them, never leak
 markup or literal markers into the output.

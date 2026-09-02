@@ -96,7 +96,7 @@ pre code:not(.sourceCode) {
   font-family: var(--r-code-font);
 }
 /*
-`.clean` and `.noborder` are synonyms (STYLE-CONTRACT.md section 9); the shared
+`.clean` and `.noborder` are synonyms (STYLE-CONTRACT.md section 10); the shared
 filter normalises `.noborder` to `.clean`, so both rules key off `.clean`.
 `.noborder` is kept as a selector for decks that predate the filter.
 */
@@ -192,6 +192,22 @@ span.textbook-intro {
 }
 
 /*
+Side margins matching the Typst format's `x: 2em` page margin, so a "100%"
+image or a full-width block covers the same fraction of the slide in both, and
+an explicit `width="55%"` resolves against the same containing block.
+
+Applied to the slide's children rather than as padding on the section itself:
+Reveal sizes sections from its own configured slide width, and padding is added
+outside that, which widened the section past the slide and pushed a full-width
+image over the edge.
+*/
+.reveal .slides section > *:not(section):not(.header):not(.footnotes):not(.aside-small) {
+  max-width: 90.24%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/*
 The slide title is shown in the header banner, so suppress the in-body copy and
 let the content start at the top. The old `margin-top: -1em` nudge existed to
 claw back space from that heading and is no longer needed.
@@ -215,7 +231,7 @@ claw back space from that heading and is no longer needed.
 }
 
 /*
-Images, per STYLE-CONTRACT.md section 7. Default is full width, centred, capped
+Images, per STYLE-CONTRACT.md section 8. Default is full width, centred, capped
 to the available slide height. This used to be a hard-coded 50%, which is why
 the same figure came out half-size here and full-size in the PDF.
 
@@ -234,14 +250,14 @@ available where the intent needs spelling out.
   object-fit: contain;
 }
 
-.reveal img.full     { width: 100%; max-height: 66vh; }
+.reveal img.full       { width: 100%; max-height: 66.0vh; }
 .reveal img.large,
-.reveal img.img-large  { width: 80%; max-height: 53vh; }
-.reveal img.medium   { width: 60%; max-height: 40vh; }
+.reveal img.img-large  { width:  80%; max-height: 52.8vh; }
+.reveal img.medium     { width:  60%; max-height: 39.6vh; }
 .reveal img.small,
-.reveal img.img-small  { width: 40%; max-height: 27vh; }
+.reveal img.img-small  { width:  40%; max-height: 26.4vh; }
 .reveal img.tiny,
-.reveal img.img-tiny   { width: 25%; max-height: 17vh; }
+.reveal img.img-tiny   { width:  25%; max-height: 16.5vh; }
 
 .reveal img.center { margin-left: auto; margin-right: auto; float: none; }
 .reveal img.left   { margin-left: 0; margin-right: auto; float: none; }
@@ -325,13 +341,13 @@ ol.aside-footnotes li, ul.aside-footnotes li {
   text-align: left;
 }
 
-/* `.smaller`, per STYLE-CONTRACT.md section 5. */
+/* `.smaller`, per STYLE-CONTRACT.md section 6. */
 .smaller {
   font-size: 0.85em;
 }
 
 /*
-`.aside`, per STYLE-CONTRACT.md section 6: a grey filled, italic supplementary
+`.aside`, per STYLE-CONTRACT.md section 7: a grey filled, italic supplementary
 box. Distinct from `.aside-small`, which is a small muted note pinned to the
 bottom of the slide.
 */
@@ -386,7 +402,7 @@ strong>em,
 }
 
 /*
-Foreground colours, per STYLE-CONTRACT.md section 3. These are the curated
+Foreground colours, per STYLE-CONTRACT.md section 4. These are the curated
 values shared with the Typst format; they used to be CSS keywords (`blue`,
 `darkgreen`, `orange`, `purple`), which are harsher projected and did not match
 the PDF. Key terms keep pure blue and are deliberately a different blue from
@@ -425,7 +441,7 @@ the PDF. Key terms keep pure blue and are deliberately a different blue from
 }
 
 /*
-Background highlights, per STYLE-CONTRACT.md section 3. Solid tints shared with
+Background highlights, per STYLE-CONTRACT.md section 4. Solid tints shared with
 the Typst format, replacing the translucent overlays these used to be.
 
 `:not(.fragment)` is still required: in Reveal a `.fragment.highlight-blue`
@@ -470,7 +486,7 @@ The shared filter flattens that case the same way for the PDF.
 }
 
 /* Other special treatments */
-/* Tinted semantic blocks, per STYLE-CONTRACT.md section 6. Solid values, the
+/* Tinted semantic blocks, per STYLE-CONTRACT.md section 7. Solid values, the
    same colours the Typst format composites onto white. */
 .example-bad {
   background-color: #F7DAE0;
