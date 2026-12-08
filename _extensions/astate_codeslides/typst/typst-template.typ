@@ -103,23 +103,13 @@
   // Reset to body base (20.5pt) so `em` offsets and bar metrics are
   // identical across `#` dividers, `##` slides, and `---` continuations.
   set text(size: 20.5pt, fill: white, weight: "bold")
-  let bar-y = if black-strip { -2.0em + 5.7pt } else { -2.0em }
-  let bar-h = if black-strip { 14.3pt } else { 20pt }
-  if black-strip {
-    place(
-      top + left,
-      dx: -2em,
-      dy: -2.0em,
-      rect(width: 100% + 4em, height: 5.7pt, fill: astate-black, stroke: none),
-    )
-  }
   place(
     top + left,
     dx: -2em,
-    dy: bar-y,
+    dy: -2.0em,
     block(
       width: 100% + 4em,
-      height: bar-h,
+      height: 20pt,
       fill: astate-red,
       inset: (x: 2em),
       {
@@ -140,6 +130,14 @@
       }
     )
   )
+  if black-strip {
+    place(
+      top + left,
+      dx: -2em,
+      dy: -2.0em,
+      rect(width: 100% + 4em, height: 4.7pt, fill: astate-black, stroke: none),
+    )
+  }
   v(0.2em)
 }
 
@@ -429,9 +427,9 @@
 
     // Top bars - black and red
     place(top, {
-      block(width: 100%, height: 5.7pt, fill: astate-black, spacing: 0pt, above: 0pt, below: 0pt)
+      block(width: 100%, height: 4.7pt, fill: astate-black, spacing: 0pt, above: 0pt, below: 0pt)
       v(-0.1pt)
-      block(width: 100%, height: 14.3pt, fill: astate-red, spacing: 0pt, above: 0pt, below: 0pt)
+      block(width: 100%, height: 15.3pt, fill: astate-red, spacing: 0pt, above: 0pt, below: 0pt)
     })
 
     // Title block, mirroring partials/title-slide.html: title, subtitle,
