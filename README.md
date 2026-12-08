@@ -1,30 +1,40 @@
 # A-State Code Slides Format
 
-A Quarto `revealjs` format for code-heavy lecture slides, with A-State branding
-and a set of authoring shortcuts layered on top of vanilla Quarto.
+A Quarto extension contributing both a `revealjs` format
+(`astate_codeslides-revealjs`) and a Typst-backed PDF format
+(`astate_codeslides-typst`) for code-heavy lecture slides, with A-State
+branding and a shared authoring vocabulary layered on top of vanilla Quarto.
 
-It is the Reveal half of a pair. The other is
-[astate-cs-pdf-slides](https://github.com/jcausey-astate/astate-cs-pdf-slides),
-a Typst-backed PDF format. **The two implement the same authoring vocabulary**,
-specified in [STYLE-CONTRACT.md](STYLE-CONTRACT.md), so a deck written here
-renders equivalently as a PDF — author and preview in Reveal, then switch
-`format:` when you want print-ready slides.
+**Both formats implement the same authoring vocabulary**, specified in
+[STYLE-CONTRACT.md](STYLE-CONTRACT.md), so a single deck renders equivalently
+in RevealJS and as a print-ready PDF — author and preview in Reveal, then render
+or flip `format:` to `astate_codeslides-typst` when you want PDF slides.
 
 ## Installing
+
+Add the extension to an existing Quarto project:
+
+```bash
+quarto add jcausey-astate/astate-codeslides
+```
+
+Or install it with a starter site template:
 
 ```bash
 quarto use template jcausey-astate/astate-codeslides
 ```
 
-This installs the extension and creates an example qmd file to start from.
-
 ## Using
+
+Render to RevealJS (or Typst PDF, or both at once):
 
 ```yaml
 ---
 title: "Lecture Title"
 course: "CS 1114 — Introduction to Programming"
-format: astate_codeslides-revealjs
+format:
+  astate_codeslides-revealjs: default
+  astate_codeslides-typst: default
 ---
 ```
 

@@ -1,10 +1,11 @@
 --[[
 Shared class vocabulary for the A-State slide formats.
 
-This file is byte-identical in astate-codeslides and astate-cs-pdf-slides, and
-implements the vocabulary specified in STYLE-CONTRACT.md.  For typst it emits
-raw Typst; for revealjs the SCSS theme does the styling, so the filter only
-normalises class aliases so both sides see one spelling.
+This file is shared by both the `revealjs` and `typst` formats in
+`astate-codeslides`, and implements the vocabulary specified in
+`STYLE-CONTRACT.md`.  For typst it emits raw Typst; for revealjs the SCSS theme
+does the styling, so the filter only normalises class aliases and rewrites
+`.aside` so both sides see one spelling.
 
 Wrapping, not stringifying
 --------------------------

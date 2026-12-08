@@ -1,19 +1,17 @@
 # A-State Slide Format Style Contract
 
-This document is the specification for **both** A-State slide extensions:
+This document is the specification for **both** A-State slide formats in
+`astate-codeslides`:
 
-- `astate-codeslides` — `revealjs` format, realized in
+- `astate_codeslides-revealjs` — `revealjs` format, realized in
   `_extensions/astate_codeslides/resources/reveal-code-slides.scss`
-- `astate-cs-pdf-slides` — `typst` format, realized in
-  `_extensions/astate-cs-pdf/typst-template.typ`
+- `astate_codeslides-typst` — `typst` format (PDF), realized in
+  `_extensions/astate_codeslides/typst/typst-template.typ`
 
-Neither codebase is the spec; this file is. A deck authored against this
+Neither implementation is the spec; this file is. A deck authored against this
 vocabulary must render equivalently in both. Where a feature cannot exist in one
 format (animation, transitions, hover), that is stated explicitly rather than
 left to drift.
-
-**This file is duplicated verbatim in both repositories.** Change it in one and
-copy it to the other in the same commit pair.
 
 Status legend: **OK** both sides agree · **TODO** not yet implemented on one or
 both sides · **N/A** impossible in that format by nature.

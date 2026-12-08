@@ -31,3 +31,14 @@ contributes:
         - codefocus
       include-in-header: 
         - "resources/reveal-lecture-slides.js"
+    typst:
+      template-partials:
+        - typst/typst-template.typ
+        - typst/typst-show.typ
+      font-paths:
+        - typst/fonts
+      filters:
+        - filters/astate-slide-classes.lua
+        - filters/columns.lua
+        - filters/image-sizing.lua
+      keep-typ: false
