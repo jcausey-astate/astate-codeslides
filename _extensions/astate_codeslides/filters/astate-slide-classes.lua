@@ -481,8 +481,63 @@ local function CodeBlock(elem)
   }
 end
 
+-- `.inverse` dark slide: `## Title {.inverse}` or `# Section {.inverse}`.
+--
+-- Reveal: the class alone only darkened the section's content box, leaving the
+-- bar gap, the footer and hanging bullets on white.  Reveal's own
+-- `background-color` slide attribute paints the whole slide instead.
+--
+-- Typst: the writer drops heading classes, and a div cannot repaint the page.
+-- The slide's body is wrapped in `astate-inverse-slide`, which drops a marker
+-- that the page background looks for on its own page.  The body runs to the
+-- next slide boundary; a `---` continuation is a new slide and is not dark,
+-- matching Reveal, where it is a separate section without the class.
+local INVERSE_BG = '#272822'
+
+local function is_inverse(block)
+  return block.t == 'Header' and block.level <= 2
+    and has(block.classes, 'inverse')
+end
+
+local function starts_slide(block)
+  return (block.t == 'Header' and block.level <= 2)
+    or block.t == 'HorizontalRule'
+end
+
+local function Header(elem)
+  if is_typst or not is_inverse(elem) then
+    return nil
+  end
+  elem.attributes['background-color'] = INVERSE_BG
+  return elem
+end
+
+local function Pandoc(doc)
+  if not is_typst then
+    return nil
+  end
+  local blocks, out, i = doc.blocks, pandoc.List(), 1
+  while i <= #blocks do
+    local block = blocks[i]
+    out:insert(block)
+    i = i + 1
+    if is_inverse(block) then
+      local body = pandoc.List()
+      while i <= #blocks and not starts_slide(blocks[i]) do
+        body:insert(blocks[i])
+        i = i + 1
+      end
+      out:extend(wrap_blocks('#astate-inverse-slide[', body))
+    end
+  end
+  doc.blocks = out
+  return doc
+end
+
 return {
   {
+    Pandoc = Pandoc,
+    Header = Header,
     CodeBlock = CodeBlock,
     Blocks = Blocks,
     Para = Para,

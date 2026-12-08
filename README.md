@@ -121,7 +121,8 @@ of normal; `.large-5`…`.large-90` set it that percentage *above* normal.
 `.example` `.example-good` `.example-bad` `.brightquote` — tinted blocks.
 `.aside` — a filled supplementary box. `.aside-small` — a small muted note at
 the bottom of the slide. `.footnotes` — an unnumbered note at the bottom.
-`.inverse` — dark slide. `.nolines` — a table with no rules at all.
+`.inverse` — dark slide; put it on the slide's heading
+(`## Title {.inverse}`). `.nolines` — a table with no rules at all.
 
 ### Images
 

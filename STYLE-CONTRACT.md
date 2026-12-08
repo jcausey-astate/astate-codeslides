@@ -53,7 +53,7 @@ to an image that is alone on a slide, and Reveal then writes an **inline**
 width and height onto it, which overrides every size class — `.medium`,
 `.small` and `.tiny` all rendered at the same width.
 
-## 4. Chrome
+## 3. Chrome
 
 | Element | Reveal | Typst |
 |---|---|---|
@@ -89,6 +89,7 @@ These are the canonical values. Both implementations carry them literally;
 | orange | `#FF8C00` | `.orange` |
 | purple | `#9370DB` | `.purple` |
 | yellow | `#FFD700` | `.yellow` |
+| inverse-bg | `#272822` | `.inverse` slide background |
 
 > **Note:** `key-term` is deliberately *not* the same blue as `.blue`. Key terms
 > keep pure blue to preserve the appearance of existing decks, while `.blue`
@@ -165,7 +166,7 @@ Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
 | `.algorithm` | Blue left rule; blockquotes inside render as monospace pseudocode, preserving newlines while still allowing bold and italic |
 | `.syntax` | Italic grammar/syntax specification in the code font |
 | `.pseudo` | Placeholder text inside a `.syntax` block |
-| `.inverse` | Dark slide |
+| `.inverse` | Dark slide, on a `##` or `#` heading: whole slide `inverse-bg`, white text, inline code `#FFA07A`; divider titles stay scarlet, code blocks keep their colours. A `---` continuation is not dark. |
 | `.smaller` | 0.85em |
 | `.aside` | Grey filled, italic, supplementary box |
 | `.aside-small` | Small muted note anchored at the slide bottom |

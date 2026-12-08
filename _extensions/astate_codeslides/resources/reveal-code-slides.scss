@@ -869,6 +869,13 @@ div.algorithm {
   text-shadow: 0 0 20px #333;
 }
 
+// On a slide, the shared filter sets Reveal's `background-color` attribute,
+// which paints the whole slide.  The section's own background would only cover
+// its content box, leaving white around it, so drop it there.
+.reveal .slides section.inverse {
+  background: none;
+}
+
 .inverse h1,
 .inverse h2 {
   color: #f3f3f3;
