@@ -282,6 +282,20 @@ local function Div(elem)
       '")), inset: (left: 0.5em, y: 0.2em), radius: 1pt)[', content)
   end
 
+  -- In RevealJS, Quarto's built-in filter turns `::: {.aside}` into a
+  -- bottom-of-slide `<aside>` element before our CSS can style it.
+  -- Rename it to `.astate-aside` pre-quarto so it renders as the
+  -- contract's grey italic inline box while leaving Quarto's numbered
+  -- `<aside><ol class="aside-footnotes">` untouched.
+  if not is_typst and has(classes, 'aside') then
+    for i, c in ipairs(classes) do
+      if c == 'aside' then
+        classes[i] = 'astate-aside'
+      end
+    end
+    elem.classes = classes
+  end
+
   if not is_typst then
     return elem
   end

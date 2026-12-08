@@ -349,15 +349,25 @@ ol.aside-footnotes li, ul.aside-footnotes li {
 /*
 `.aside`, per STYLE-CONTRACT.md section 7: a grey filled, italic supplementary
 box. Distinct from `.aside-small`, which is a small muted note pinned to the
-bottom of the slide.
+bottom of the slide. The shared filter rewrites `.aside` -> `.astate-aside`
+pre-quarto so Quarto's RevealJS aside filter does not relocate it into `<aside>`.
 */
-.reveal .slide div.aside {
+.reveal .slide div.astate-aside {
+  box-sizing: border-box;
   background-color: #F0F0F0;
   border-left: 2px solid #B4B4B4;
   border-radius: 3px;
   padding: 0.8em;
   font-size: 0.9em;
   font-style: italic;
+}
+
+.reveal .slide div.astate-aside > p:first-child {
+  margin-top: 0;
+}
+
+.reveal .slide div.astate-aside > p:last-child {
+  margin-bottom: 0;
 }
 
 .reveal .slide div.aside-small {
