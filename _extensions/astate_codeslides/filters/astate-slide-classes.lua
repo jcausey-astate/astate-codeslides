@@ -44,6 +44,7 @@ local highlights = {
 }
 
 local KEY_TERM = '#0000FF'
+local KEY_TERM_INVERSE = '#7CC4FF'
 local TEXT_MUTED = '#5A5A5A'
 
 -- Size ladder, per STYLE-CONTRACT.md section 6.  LaTeX names at and above
@@ -171,7 +172,7 @@ end
 
 local function key_term(content)
   return wrap_inlines(
-    '#text(fill: rgb("' .. KEY_TERM .. '"), weight: "bold", style: "italic")[',
+    '#astate-keyterm(rgb("' .. KEY_TERM .. '"), rgb("' .. KEY_TERM_INVERSE .. '"))[',
     content)
 end
 
@@ -310,7 +311,7 @@ local function Div(elem)
       end
       return wrap_blocks(
         '#block(width: 100%, fill: rgb("' .. fill .. '"), inset: 0.6em, ' ..
-        'radius: 2pt)[', inner)
+        'radius: 2pt, above: 0.75em, below: 0.75em)[', inner)
     end
   end
 
@@ -342,8 +343,9 @@ local function Div(elem)
   -- Grammar/syntax specification: italic, in the code font.
   if has(classes, 'syntax') then
     return wrap_blocks(
-      '#block(above: 0.5em, below: 0.5em)[#text(font: "DejaVu Sans Mono", ' ..
-      'style: "italic", fill: rgb("#1A5490"))[', elem.content, ']]')
+      '#block(above: 0.5em, below: 0.5em)[#set par(leading: 0.4em, spacing: 0.4em);' ..
+      '#text(font: "DejaVu Sans Mono", style: "italic", fill: rgb("#1A5490"))[',
+      elem.content, ']]')
   end
 
   local args = text_args(classes)

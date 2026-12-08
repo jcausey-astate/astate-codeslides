@@ -102,9 +102,23 @@ function header() {
     
     var title_text = document.querySelector('.reveal-header .title-text p');
     if (title_text != null) {
-      title_text.style.visibility = 'hidden';
+      if (Reveal.getCurrentSlide().matches('#title-slide')) {
+        title_text.style.visibility = 'hidden';
+      }
       hide_from_title_slide(title_text);
     };
+    
+    function update_black_bar(slide) {
+      var hdr = document.querySelector("div.reveal-header");
+      if (hdr && slide) {
+        hdr.classList.toggle('has-black-bar',
+          slide.matches('#title-slide, section.title-slide.level1'));
+      }
+    }
+    update_black_bar(Reveal.getCurrentSlide());
+    Reveal.on('slidechanged', event => {
+      update_black_bar(event.currentSlide);
+    });
     
     /*************** hide header text and logo on title slide ********************/
     
@@ -112,12 +126,16 @@ function header() {
     var hide_header_logo = document.querySelector('.header-logo').getAttribute('data-hide-from-titleslide');
     
     if (hide_header_text == 'true') {
-      header_text.style.visibility = 'hidden';
+      if (Reveal.getCurrentSlide().matches('#title-slide')) {
+        header_text.style.visibility = 'hidden';
+      }
       hide_from_title_slide(header_text);
     }
     
     if (hide_header_logo == 'true') {
-      logo_img.style.visibility = 'hidden';
+      if (Reveal.getCurrentSlide().matches('#title-slide')) {
+        logo_img.style.visibility = 'hidden';
+      }
       hide_from_title_slide(logo_img);
     } 
     

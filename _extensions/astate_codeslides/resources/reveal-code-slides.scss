@@ -18,23 +18,32 @@ $astate-gray: #6B6E6C;
   color: $text-muted;
 }
 
-/* Put top and bottom borders on the slides */
-body {
-  border-top: 1.75em solid $scarlet;
-}
-
 /*
 Header banner: [logo] slide title .......... N / M
 
-The bundled reveal-header ships a five-column grid (logo/sc/ht/sb/sn) built for
-a centred deck title with section and subsection titles flanking it. We carry
-the slide's own title instead (see filters/slide-header.lua), so collapse the
-grid to three columns and drop the unused section slots.
+The banner itself is `div.reveal-header` (replacing the old `body`
+border-top hack, whose height was decoupled from the header text and grid
+icon). Fixing its height to 4.2vh matches Typst's 20pt bar on a 473.4pt
+16:9 page (4.22%), and keeps the grid icon locked vertically regardless of
+what text (or none) is in the header.
 */
-div.reveal-header {
+.reveal div.reveal-header {
+  top: 0;
+  left: 0;
+  margin: 0 !important;
+  padding: 0 1.4vw 0 1vw;
+  box-sizing: border-box;
+  height: 4.2vh;
+  background-color: $scarlet;
+  display: grid;
   grid-template-columns: auto 1fr auto !important;
   grid-template-areas: "logo ht sn" !important;
-  column-gap: 0.6em;
+  column-gap: 0.9vw;
+  align-items: center;
+}
+
+.reveal div.reveal-header.has-black-bar {
+  background: linear-gradient(to bottom, #000000 0, #000000 1.2vh, $scarlet 1.2vh, $scarlet 100%);
 }
 
 .reveal-header .sc-title,
@@ -42,39 +51,64 @@ div.reveal-header {
   display: none !important;
 }
 
-.reveal-header .header-logo img {
-  height: auto;
-  max-width: 1.28em !important;
-  padding-top: 0 !important;
-  margin-top: -0.1em !important;
+.reveal .reveal-header .header-logo {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.reveal .reveal-header .header-logo img {
+  display: block;
+  height: 2.3vh !important;
+  width: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
   cursor: pointer;
 }
 
-.reveal-header .header-text p {
+.reveal .reveal-header .header-text {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.reveal .reveal-header .header-text p {
+  margin: 0 !important;
+  padding: 0 !important;
   text-align: left !important;
+  color: white !important;
+  font-size: 2.8vh !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.reveal-header * {
-  max-height: 1.7em;
+.reveal .reveal-header .header-text p code {
   color: white !important;
-  font-size: .8em !important;
-  font-weight: 600;
+  font-size: 0.9em;
 }
 
 div.reveal.has-logo div.slide-number {
-  font-size: 0.62em !important;
-  font-weight: 400;
-  padding-top: 0 !important;
-  padding-right: 0.6em;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: white !important;
+  font-size: 2.0vh !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
   justify-self: end !important;
+  align-self: center !important;
+  background: transparent !important;
 }
 
-/* Keep `N / M` on one line; the grid column sizes to it. */
-.reveal-header .slide-number,
-.reveal-header .slide-number * {
+.reveal .reveal-header .slide-number,
+.reveal .reveal-header .slide-number * {
+  color: white !important;
+  font-weight: 400 !important;
   white-space: nowrap !important;
   max-height: none !important;
 }
@@ -147,20 +181,20 @@ matching the Typst format. (It used to be white text on a solid grey band.)
 */
 .reveal .footer {
   position: fixed;
-  top: calc(100vh - 26px);
-  height: 26px;
+  top: auto;
+  bottom: 1.1vh;
+  left: 0;
+  height: auto;
   clear: both;
   background-color: transparent;
   text-align: left;
-  padding-left: 0.6em;
+  padding-left: 4.87vw;
 }
 
 /*
 Progress bar pinned to the very bottom, scarlet on grey.
 
-`position: fixed` rather than reveal's own `absolute`: the scarlet `body`
-border-top above makes `.reveal` taller than the viewport, so a bar anchored to
-the bottom of `.reveal` lands below the fold.
+`position: fixed` keeps the bar anchored to the bottom of the viewport.
 */
 .reveal .progress {
   position: fixed;
@@ -179,9 +213,11 @@ span.textbook-intro {
   padding-right: 0.2em;
 }
 
-.footer p {
-  padding-top: 0.25em;
-  font-size: 0.46em;
+.reveal .footer p {
+  margin: 0;
+  padding: 0;
+  font-size: 1.9vh !important;
+  line-height: 1.2;
   color: $astate-gray;
   text-align: left;
 }
@@ -411,6 +447,13 @@ strong>em,
   color: blue;
 }
 
+.inverse b>i,
+.inverse strong>em,
+.inverse .term,
+.reveal .inverse dl dt {
+  color: #7CC4FF;
+}
+
 /*
 Foreground colours, per STYLE-CONTRACT.md section 4. These are the curated
 values shared with the Typst format; they used to be CSS keywords (`blue`,
@@ -514,6 +557,31 @@ The shared filter flattens that case the same way for the PDF.
   background-color: #FFE9BF;
 }
 
+.reveal .slide div.example,
+.reveal .slide div.example-good,
+.reveal .slide div.example-bad,
+.reveal .slide div.brightquote {
+  box-sizing: border-box;
+  padding: 0.4em 0.6em;
+  border-radius: 3px;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.reveal .slide div.example > p:first-child,
+.reveal .slide div.example-good > p:first-child,
+.reveal .slide div.example-bad > p:first-child,
+.reveal .slide div.brightquote > p:first-child {
+  margin-top: 0;
+}
+
+.reveal .slide div.example > p:last-child,
+.reveal .slide div.example-good > p:last-child,
+.reveal .slide div.example-bad > p:last-child,
+.reveal .slide div.brightquote > p:last-child {
+  margin-bottom: 0;
+}
+
 .noscroll, .noscroll * {
   overflow: visible !important;
   min-height: 100% !important;
@@ -574,17 +642,18 @@ take a background image.
 /* Special for syntax specification */
 div .syntax {
   display: block;
-  white-space: pre;
+  white-space: normal;
   font-style: italic;
   color: var(--quarto-hl-fu-color);
   font-size: var(--r-main-font-size);
   font-family: var(--r-code-font);
-  line-height: .2em;
+  line-height: 1.15;
 }
 div .syntax p {
   margin: 0 !important;
   padding: 0;
-  line-height: .65em;
+  white-space: pre-wrap;
+  line-height: 1.15;
 }
 div.syntax .pseudo { // pseudocode inside a syntax definition
   background-color: rgba(dodgerblue, .08);

@@ -83,6 +83,7 @@ These are the canonical values. Both implementations carry them literally;
 | grey | `#6B6E6C` | `.grey`, `.gray`, chrome text |
 | text-muted | `#5A5A5A` | blockquotes, captions, asides |
 | key-term | `#0000FF` | `**_term_**`, `.term`, `dt` |
+| key-term-inverse | `#7CC4FF` | key terms on `.inverse` slides |
 | green | `#22AA22` | `.green` |
 | blue | `#1A5490` | `.blue` |
 | lightblue | `#6495ED` | `.lightblue` |
@@ -166,7 +167,7 @@ Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
 | `.algorithm` | Blue left rule; blockquotes inside render as monospace pseudocode, preserving newlines while still allowing bold and italic |
 | `.syntax` | Italic grammar/syntax specification in the code font |
 | `.pseudo` | Placeholder text inside a `.syntax` block |
-| `.inverse` | Dark slide, on a `##` or `#` heading: whole slide `inverse-bg`, white text, inline code `#FFA07A`; divider titles stay scarlet, code blocks keep their colours. A `---` continuation is not dark. |
+| `.inverse` | Dark slide, on a `##` or `#` heading: whole slide `inverse-bg`, white text, key terms `key-term-inverse` (`#7CC4FF`), inline code `#FFA07A`; divider titles stay scarlet, code blocks keep their colours. A `---` continuation is not dark. |
 | `.smaller` | 0.85em |
 | `.aside` | Grey filled, italic, supplementary box |
 | `.aside-small` | Small muted note anchored at the slide bottom |
