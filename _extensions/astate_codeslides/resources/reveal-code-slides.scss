@@ -252,7 +252,7 @@ claw back space from that heading and is no longer needed.
 }
 
 /* Images: default to original 50% width, centered; r-stretch and explicit size classes override. */
-.reveal img:not(.right) {
+.reveal .slides img {
   display: block;
   margin-left: auto;
   margin-right: auto;
@@ -260,26 +260,24 @@ claw back space from that heading and is no longer needed.
   height: auto;
 }
 
-.reveal img.full       { width: 100%; height: auto; }
-.reveal img.large,
-.reveal img.img-large  { width:  80%; height: auto; }
-.reveal img.medium     { width:  60%; height: auto; }
-.reveal img.small,
-.reveal img.img-small  { width:  40%; height: auto; }
-.reveal img.tiny,
-.reveal img.img-tiny   { width:  25%; height: auto; }
+.reveal .slides img.full       { width: 100%; height: auto; }
+.reveal .slides img.large,
+.reveal .slides img.img-large  { width:  80%; height: auto; }
+.reveal .slides img.medium     { width:  60%; height: auto; }
+.reveal .slides img.small,
+.reveal .slides img.img-small  { width:  40%; height: auto; }
+.reveal .slides img.tiny,
+.reveal .slides img.img-tiny   { width:  25%; height: auto; }
 
-.reveal img.center { margin-left: auto; margin-right: auto; float: none; }
-.reveal img.left   { margin-left: 0; margin-right: auto; float: none; }
+.reveal .slides img.center { margin-left: auto; margin-right: auto; float: none; }
+.reveal .slides img.left   { margin-left: 0; margin-right: auto; float: none; }
 
-.reveal img.right {
+.reveal .slides img.right {
   display: block;
   float: right !important;
   padding-left: 0.1em;
   margin-right: 0px;
   padding-right: 0px;
-  width: 50%;
-  height: auto;
 }
 
 .reveal aside {
@@ -307,9 +305,9 @@ claw back space from that heading and is no longer needed.
 .reveal div .aside-footnotes,
 .reveal span .aside-footnotes {
   position: absolute;
-  bottom: 1em;
-  height: 1em;
-  line-height: 1em;
+  bottom: 2.5em;
+  height: auto;
+  line-height: 1.2;
   overflow: visible;
   font-size: 9pt;
   min-width: 1000px;
@@ -321,9 +319,9 @@ claw back space from that heading and is no longer needed.
 .reveal span.footnotes {
   position: absolute;
   display: block;
-  bottom: 1em;
-  height: 2em;
-  line-height: 1em;
+  bottom: 2.5em;
+  height: auto;
+  line-height: 1.2;
   overflow: visible;
   font-size: 9pt;
   min-width: 1000px;
@@ -338,8 +336,8 @@ ol.aside-footnotes li, ul.aside-footnotes li {
 
 .reveal div.footnotes p {
   font-size: 9pt !important;
-  height: 1em;
-  line-height: 1em;
+  height: auto;
+  line-height: 1.2;
   margin: 0;
   padding: 0;
 }
@@ -384,7 +382,7 @@ pre-quarto so Quarto's RevealJS aside filter does not relocate it into `<aside>`
 
 .reveal .slide div.aside-small {
   position: absolute;
-  bottom: 20px;
+  bottom: 30px;
   font-size: 0.575em;
   color: $text-muted;
 }
