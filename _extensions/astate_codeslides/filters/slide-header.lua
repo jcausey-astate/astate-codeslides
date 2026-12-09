@@ -32,7 +32,7 @@ end
 local function inject_headers(blocks)
   local out = pandoc.List()
   local current = nil
-  for _, block in ipairs(blocks) do
+  for i, block in ipairs(blocks) do
     out:insert(block)
     if block.t == "Header" and block.level == 1 then
       current = nil
@@ -41,7 +41,11 @@ local function inject_headers(blocks)
       current = block.content
       out:insert(header_div(current))
     elseif block.t == "HorizontalRule" then
-      out:insert(header_div(current))
+      local next_block = blocks[i + 1]
+      if next_block ~= nil and not (next_block.t == "Header" and next_block.level <= 2)
+          and next_block.t ~= "HorizontalRule" then
+        out:insert(header_div(current))
+      end
     end
   end
   return out

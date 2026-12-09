@@ -229,22 +229,6 @@ span.textbook-intro {
 }
 
 /*
-Side margins matching the Typst format's `x: 2em` page margin, so a "100%"
-image or a full-width block covers the same fraction of the slide in both, and
-an explicit `width="55%"` resolves against the same containing block.
-
-Applied to the slide's children rather than as padding on the section itself:
-Reveal sizes sections from its own configured slide width, and padding is added
-outside that, which widened the section past the slide and pushed a full-width
-image over the edge.
-*/
-.reveal .slides section > *:not(section):not(.header):not(.footnotes):not(.aside-small) {
-  max-width: 90.24%;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-/*
 The slide title is shown in the header banner, so suppress the in-body copy and
 let the content start at the top. The old `margin-top: -1em` nudge existed to
 claw back space from that heading and is no longer needed.
@@ -267,34 +251,23 @@ claw back space from that heading and is no longer needed.
   top: calc(100vh - 60px);
 }
 
-/*
-Images, per STYLE-CONTRACT.md section 8. Default is full width, centred, capped
-to the available slide height. This used to be a hard-coded 50%, which is why
-the same figure came out half-size here and full-size in the PDF.
-
-Size classes scale both caps together so the aspect ratio is preserved by
-`object-fit`. `.small`, `.large` and `.tiny` mean image size here and text size
-on a span or div; the two never apply to the same element. `.img-*` aliases are
-available where the intent needs spelling out.
-*/
-.reveal img {
+/* Images: default to original 50% width, centered; r-stretch and explicit size classes override. */
+.reveal img:not(.right) {
   display: block;
   margin-left: auto;
   margin-right: auto;
-  width: 100%;
-  max-height: 66vh;
+  width: 50%;
   height: auto;
-  object-fit: contain;
 }
 
-.reveal img.full       { width: 100%; max-height: 66.0vh; }
+.reveal img.full       { width: 100%; height: auto; }
 .reveal img.large,
-.reveal img.img-large  { width:  80%; max-height: 52.8vh; }
-.reveal img.medium     { width:  60%; max-height: 39.6vh; }
+.reveal img.img-large  { width:  80%; height: auto; }
+.reveal img.medium     { width:  60%; height: auto; }
 .reveal img.small,
-.reveal img.img-small  { width:  40%; max-height: 26.4vh; }
+.reveal img.img-small  { width:  40%; height: auto; }
 .reveal img.tiny,
-.reveal img.img-tiny   { width:  25%; max-height: 16.5vh; }
+.reveal img.img-tiny   { width:  25%; height: auto; }
 
 .reveal img.center { margin-left: auto; margin-right: auto; float: none; }
 .reveal img.left   { margin-left: 0; margin-right: auto; float: none; }
@@ -305,6 +278,8 @@ available where the intent needs spelling out.
   padding-left: 0.1em;
   margin-right: 0px;
   padding-right: 0px;
+  width: 50%;
+  height: auto;
 }
 
 .reveal aside {
@@ -378,9 +353,9 @@ ol.aside-footnotes li, ul.aside-footnotes li {
   text-align: left;
 }
 
-/* `.smaller`, per STYLE-CONTRACT.md section 6. */
+/* `.smaller`, matching $presentation-font-smaller: 0.80. */
 .smaller {
-  font-size: 0.85em;
+  font-size: 0.80em;
 }
 
 /*
@@ -565,8 +540,8 @@ The shared filter flattens that case the same way for the PDF.
   box-sizing: border-box;
   padding: 0.4em 0.6em;
   border-radius: 3px;
-  margin-top: 0.75em;
-  margin-bottom: 0.75em;
+  margin-top: var(--r-block-margin);
+  margin-bottom: var(--r-block-margin);
 }
 
 .reveal .slide div.example > p:first-child,
