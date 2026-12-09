@@ -24,7 +24,7 @@ both sides · **N/A** impossible in that format by nature.
 |---|---|---|---|
 | `#` | Section-divider slide: large centered scarlet title, no title bar, no footer | `.title-slide.level1` | `heading.where(level: 1)` |
 | `##` | **New slide.** Title goes in the scarlet bar, not the body | `slide-level: 2` | `heading.where(level: 2)` |
-| `---` | New slide, no title; inherits the previous slide's bar | untitled `.slide.level2` | `horizontalrule` → `pagebreak()` |
+| `---` | New slide, no title; inherits the previous slide's bar (if immediately before `#` or `##`, acts only as a separator and does not create a blank slide) | untitled `.slide.level2` | `horizontalrule` → `pagebreak()` |
 | `###`+ | In-slide subheading, rendered in the body | `h3`… | `heading.where(level: >= 3)` |
 
 A `##`-per-slide deck must produce the **same number of slides** in both
@@ -32,24 +32,23 @@ formats. `tools/slide-count.py` asserts this.
 
 ## 2. Slide geometry
 
-Both formats are **16:9**, with the same content column, so a width means the
-same thing in each. `tools/image-parity.py` checks this from real output.
+Both formats are **3:2**, with matching content proportions so text sizing, line
+wrapping, and projection legibility match across formats.
 
 | | Reveal | Typst |
 |---|---|---|
-| Slide | 1244 × 700 | `presentation-16-9` (297 × 167 mm) |
-| Content column | 90.24% of slide width, centred | 90.24% (page width less the `x: 2em` margin) |
-| Image height cap (`.full`) | 66% of slide height | 66% (110 mm) |
+| Slide | 1050 × 700 | `250.5 × 167 mm` |
+| Content column | Full slide width within Reveal's native `margin: 0.1` | Page width less `x: 1.2em` margin |
+| Image height cap | `auto-stretch: true` for standalone figures | `110 mm` (66% of slide height) |
 
-Reveal's default deck is 1050 × 700, which is 3:2. Nothing can be matched across
-two different slide aspects, so the deck is widened to 1244 rather than
-shortened — shortening would have changed how much text fits on a slide and
-thrown off the body size calibrated in §11.
+Reveal's default deck is 1050 × 700 (3:2), which keeps projected content large on
+non-16:9 displays and preserves existing line wrapping. The Typst page matches
+that 3:2 aspect (`250.5 × 167 mm`) with matching `20.5pt` body text and `20pt`
+header bar.
 
-`auto-stretch` is off in the Reveal format. Quarto otherwise adds `.r-stretch`
-to an image that is alone on a slide, and Reveal then writes an **inline**
-width and height onto it, which overrides every size class — `.medium`,
-`.small` and `.tiny` all rendered at the same width.
+Reveal keeps `auto-stretch: true` so standalone figures expand to fill the
+available slide height, while inline/non-stretched images default to `50%` width
+unless given an explicit size class or `width="N%"`.
 
 ## 3. Chrome
 
@@ -147,7 +146,7 @@ Numeric: `.small-40` … `.small-95` = that percentage of normal.
 `.large-5` … `.large-90` = that percentage *above* normal.
 
 Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
-`.smaller` (0.85em block, for dense content).
+`.smaller` (0.80em block, for dense content).
 
 > **Name collision:** `.small`, `.large` and `.tiny` mean *text size* on a span
 > or div, and *image size* on an image (§7). The two never apply to the same
@@ -166,7 +165,7 @@ Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
 | `.syntax` | Italic grammar/syntax specification in the code font |
 | `.pseudo` | Placeholder text inside a `.syntax` block |
 | `.inverse` | Dark slide, on a `##` or `#` heading: whole slide `inverse-bg`, white text, key terms `key-term-inverse` (`#7CC4FF`), inline code `#FFA07A`; divider titles stay scarlet, code blocks keep their colours. A `---` continuation is not dark. |
-| `.smaller` | 0.85em |
+| `.smaller` | 0.80em |
 | `.aside` | Grey filled, italic, supplementary box |
 | `.aside-small` | Small muted note anchored at the slide bottom |
 | `.footnotes` | Unnumbered note at the slide bottom, styled like a footnote entry; sits above any numbered footnotes |
@@ -174,12 +173,14 @@ Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
 
 ## 8. Images
 
-Default: **100% width**, centered, preserving aspect ratio, capped to the
-available content height.
+Standalone figures fill the available slide height (Reveal via `auto-stretch`,
+Typst capped to `110mm` at `100%` width). In Reveal, inline/non-stretched images
+default to `50%` width; `.right` defaults to `50%` width in both formats.
+Explicit size classes or `width="N%"` override:
 
 | Class | Width |
 |---|---|
-| `.full` / default | 100% |
+| `.full` | 100% |
 | `.large` / `.img-large` | 80% |
 | `.medium` | 60% |
 | `.small` / `.img-small` | 40% |

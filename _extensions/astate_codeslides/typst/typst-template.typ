@@ -15,6 +15,7 @@
 // Custom slide colors (not A-State branded)
 #let slide-blue = rgb("#1A5490")      // Darker blue for diagrams/emphasis
 #let astate-muted = rgb("#5A5A5A")    // Blockquotes, captions, asides
+#let astate-margin-x = 1.2em          // Horizontal page margin for 3:2 slide parity
 
 // `.inverse` dark slide.  The background is the theme's `.inverse` value; the
 // text colours are what Reveal actually renders, since its dark-background
@@ -105,13 +106,13 @@
   set text(size: 20.5pt, fill: white, weight: "bold")
   place(
     top + left,
-    dx: -2em,
+    dx: -astate-margin-x,
     dy: -2.0em,
     block(
-      width: 100% + 4em,
+      width: 100% + 2 * astate-margin-x,
       height: 20pt,
       fill: astate-red,
-      inset: (x: 2em),
+      inset: (x: astate-margin-x),
       {
         show math.equation: set text(fill: white, size: 1em)
         grid(
@@ -133,9 +134,9 @@
   if black-strip {
     place(
       top + left,
-      dx: -2em,
+      dx: -astate-margin-x,
       dy: -2.0em,
-      rect(width: 100% + 4em, height: 4.7pt, fill: astate-black, stroke: none),
+      rect(width: 100% + 2 * astate-margin-x, height: 4.7pt, fill: astate-black, stroke: none),
     )
   }
   v(0.2em)
@@ -288,12 +289,13 @@
   decktitle: none,
   body,
 ) = {
-  // Base page setup
+  // Base page setup (3:2 aspect matching RevealJS 1050 x 700)
   set page(
-    paper: "presentation-16-9",
+    width: 250.5mm,
+    height: 167mm,
     fill: astate-white,
     background: astate-inverse-background,
-    margin: (top: 2.0em, bottom: 1.4em, x: 2em),
+    margin: (top: 2.0em, bottom: 3em, x: astate-margin-x),
     numbering: none,  // Disable default page numbering
     header: context { slide-note-fn-counter.update(0) },
   )
@@ -469,7 +471,7 @@
     v(1fr)
 
     // Footer, matching the content slides and Reveal's title slide.
-    place(bottom + left, pad(left: 2em, bottom: 0.8em, text(size: 9pt, fill: astate-gray, {
+    place(bottom + left, pad(left: astate-margin-x, bottom: 0.8em, text(size: 9pt, fill: astate-gray, {
       if course != none {
         course
         h(0.25em)
@@ -483,10 +485,11 @@
 
     // Content slides with headers and footers
     set page(
-      paper: "presentation-16-9",
+      width: 250.5mm,
+      height: 167mm,
       fill: astate-white,
       background: astate-inverse-background,
-      margin: (top: 2.0em, bottom: 3em, x: 2em),
+      margin: (top: 2.0em, bottom: 3em, x: astate-margin-x),
       numbering: none,
       header: context { slide-note-fn-counter.update(0) },
     )
@@ -525,13 +528,13 @@
         // Progress bar at the very bottom
         place(
           left + bottom,
-          dx: -2em,
+          dx: -astate-margin-x,
           dy: -1em,
           {
             // Gray background bar
-            rect(width: 100% + 4em, height: 4pt, fill: astate-gray, stroke: none)
+            rect(width: 100% + 2 * astate-margin-x, height: 4pt, fill: astate-gray, stroke: none)
             // Red progress overlay
-            place(left + top, rect(width: (progress * 100%) + 4em, height: 4pt, fill: astate-red, stroke: none))
+            place(left + top, rect(width: (100% + 2 * astate-margin-x) * progress, height: 4pt, fill: astate-red, stroke: none))
           }
         )
       })

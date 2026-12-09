@@ -18,10 +18,10 @@
 -- then resolves against that block and the image overflows onto its own page.
 -- Absolute caps sidestep both problems.
 --
--- presentation-16-9 is 297mm x 167mm, so the cap is 66% of slide height. The
--- revealjs format caps at 66vh on a 16:9 deck of the same proportions, and the
--- size classes below step both formats' caps by the same factors, so a given
--- image lands at the same fraction of the slide either way.
+-- Slide page is 250.5mm x 167mm (3:2), so the cap is 66% of slide height. The
+-- revealjs format uses 1050 x 700 (3:2) of the same proportions, and the
+-- size classes below step width consistently so a given image lands at the
+-- same fraction of the slide either way.
 local CONTENT_HEIGHT_CAP = '110mm'
 
 local function get_alignment(elem)
@@ -71,6 +71,7 @@ local function get_size(elem)
     then return '40%', '44mm' end
   if elem.classes:includes('tiny')   or elem.classes:includes('img-tiny')
     then return '25%', '27.5mm' end
+  if elem.classes:includes('right') then return '50%', 'auto' end
 
   -- Default: fill available area
   return '100%', CONTENT_HEIGHT_CAP

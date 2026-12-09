@@ -64,7 +64,7 @@ local sizes = {
   Huge         = 2.488,
   HUGE         = 2.728,
   larger       = 1.500,
-  smaller      = 0.850,
+  smaller      = 0.800,
 }
 
 -- Tinted semantic blocks.  Reveal draws these as translucent overlays; these
@@ -312,7 +312,7 @@ local function Div(elem)
       end
       return wrap_blocks(
         '#block(width: 100%, fill: rgb("' .. fill .. '"), inset: 0.6em, ' ..
-        'radius: 2pt, above: 0.75em, below: 0.75em)[', inner)
+        'radius: 2pt, above: 0.35em, below: 0.35em)[', inner)
     end
   end
 
@@ -351,7 +351,12 @@ local function Div(elem)
 
   local args = text_args(classes)
   if #args > 0 then
-    return wrap_blocks('#text(' .. table.concat(args, ', ') .. ')[', elem.content)
+    local wrapped = wrap_blocks('#text(' .. table.concat(args, ', ') .. ')[', elem.content)
+    if has(classes, 'column') then
+      elem.content = wrapped
+      return elem
+    end
+    return wrapped
   end
 
   if has(classes, 'aside') then
@@ -533,7 +538,20 @@ local function Pandoc(doc)
   if not is_typst then
     return nil
   end
-  local blocks, out, i = doc.blocks, pandoc.List(), 1
+  -- Drop HorizontalRule separators immediately before a slide heading (# or ##),
+  -- another separator, or end-of-document so Typst does not emit a blank page.
+  local filtered = pandoc.List()
+  for idx, block in ipairs(doc.blocks) do
+    local next_block = doc.blocks[idx + 1]
+    if not (block.t == 'HorizontalRule' and (
+      next_block == nil
+      or (next_block.t == 'Header' and next_block.level <= 2)
+      or next_block.t == 'HorizontalRule'
+    )) then
+      filtered:insert(block)
+    end
+  end
+  local blocks, out, i = filtered, pandoc.List(), 1
   while i <= #blocks do
     local block = blocks[i]
     out:insert(block)
