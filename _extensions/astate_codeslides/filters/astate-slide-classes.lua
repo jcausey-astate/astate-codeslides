@@ -230,6 +230,16 @@ local function Span(elem)
   return elem
 end
 
+-- Raw HTML `<br>` is a hard line break in Reveal; the Typst writer drops raw
+-- HTML, so the lines would run together.  Make it a real line break.
+local function RawInline(elem)
+  if is_typst and elem.format == 'html'
+      and elem.text:match('^<%s*[bB][rR]%s*/?%s*>$') then
+    return pandoc.LineBreak()
+  end
+  return nil
+end
+
 -- `**_term_**` is a key term; `_**text**_` is plain bold-italic.  Order matters.
 local function Strong(elem)
   if not is_typst then
@@ -351,6 +361,12 @@ local function Div(elem)
 
   local args = text_args(classes)
   if #args > 0 then
+    -- A `.columns` container keeps its div (wrapped whole) so that
+    -- columns.lua, which runs later, can still find it and build the grid;
+    -- a `.column` keeps its div so the parent `.columns` can find it.
+    if has(classes, 'columns') then
+      return wrap_blocks('#text(' .. table.concat(args, ', ') .. ')[', { elem })
+    end
     local wrapped = wrap_blocks('#text(' .. table.concat(args, ', ') .. ')[', elem.content)
     if has(classes, 'column') then
       elem.content = wrapped
@@ -577,6 +593,7 @@ return {
     Blocks = Blocks,
     Para = Para,
     Span = Span,
+    RawInline = RawInline,
     Strong = Strong,
     Div = Div,
     DefinitionList = DefinitionList,

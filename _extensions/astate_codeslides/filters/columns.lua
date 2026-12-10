@@ -1,70 +1,82 @@
--- Lua filter to support Quarto's multi-column layout in Typst
--- Handles ::: {.columns} and ::: {.column width="XX%"} blocks
+--[[
+Quarto's multi-column layout for Typst:
+
+    :::: {.columns}
+    ::: {.column width="40%"}
+    ...
+    :::
+    ::: {.column width="60%"}
+    ...
+    :::
+    ::::
+
+becomes a one-row `#grid(...)` whose column widths match Reveal's.
+
+Matching Reveal
+---------------
+Reveal lays `.column` divs out as inline blocks of exactly the given width with
+no gap between them; authors who want space add a spacer column (e.g. a
+`width="4%"` column holding `\`).  So the grid has no gutter: a gutter would
+be added on top of widths that already sum to 100% and push the last column
+past the slide edge.  A column without a width takes an equal share of what is
+left (`1fr`), and the cells are top-aligned, as Reveal's are.
+
+Classes on the `.columns` and `.column` divs (`.small-70` etc.) have already
+been applied by astate-slide-classes.lua, which keeps both divs in place for
+this filter.
+]]--
 
 local List = require 'pandoc.List'
 
--- State to track if we're inside a columns block
-local in_columns = false
+-- Typst width for a `.column`'s `width` attribute.
+local function typst_width(width)
+  if width == nil or width == '' then
+    return '1fr'
+  end
+  width = width:gsub('%s+', '')
+  if width:match('^[%d.]+$') then
+    -- A bare number is a percentage in Quarto's column syntax.
+    return width .. '%'
+  end
+  if width:match('^[%d.]+%%$') or width:match('^[%d.]+fr$')
+      or width:match('^[%d.]+em$') or width:match('^[%d.]+pt$')
+      or width:match('^[%d.]+cm$') or width:match('^[%d.]+mm$')
+      or width:match('^[%d.]+in$') then
+    return width
+  end
+  if width:match('^[%d.]+px$') then
+    -- Reveal's slide is 1050px wide; keep the same share of the page.
+    local px = tonumber(width:match('^([%d.]+)'))
+    return string.format('%.2f%%', px / 1050 * 100)
+  end
+  return '1fr'
+end
 
 function Div(el)
-  -- Handle .columns container
-  if el.classes:includes('columns') then
-    in_columns = true
-    local column_data = {}
-    for i, child in ipairs(el.content) do
-      if child.t == 'Div' and child.classes:includes('column') then
-        local width = child.attributes['width'] or "1fr"
-
-        -- Convert percentage to Typst format (e.g., "40%" -> "40%")
-        -- Typst supports percentages directly
-        if not width:match('%%$') and not width:match('fr$') then
-          width = width .. "%"
-        end
-
-        table.insert(column_data, {
-          width = width,
-          content = child.content
-        })
-      end
-    end
-
-    -- Build the Typst grid structure
-    if #column_data > 0 then
-      local blocks = List:new()
-
-      -- Build column widths array
-      local widths = {}
-      for i, col in ipairs(column_data) do
-        table.insert(widths, col.width)
-      end
-      local widths_str = table.concat(widths, ", ")
-
-      -- Start grid
-      blocks:insert(pandoc.RawBlock('typst',
-        '#grid(\n  columns: (' .. widths_str .. '),\n  gutter: 1em,\n'))
-
-      -- Add each column as a grid cell
-      for i, col in ipairs(column_data) do
-        blocks:insert(pandoc.RawBlock('typst', '  [\n'))
-        blocks:extend(col.content)
-        blocks:insert(pandoc.RawBlock('typst', '\n  ]' .. (i < #column_data and ',' or '') .. '\n'))
-      end
-
-      -- Close grid
-      blocks:insert(pandoc.RawBlock('typst', ')\n'))
-
-      in_columns = false
-      return blocks
-    end
-
-    in_columns = false
-    return el
+  if not el.classes:includes('columns') then
+    return nil
   end
 
-  -- Don't process individual .column divs - they're handled by parent .columns
-  if el.classes:includes('column') and in_columns then
-    return {}
+  local widths, cells = {}, {}
+  for _, child in ipairs(el.content) do
+    if child.t == 'Div' and child.classes:includes('column') then
+      table.insert(widths, typst_width(child.attributes['width']))
+      table.insert(cells, child.content)
+    end
+  end
+  if #cells == 0 then
+    return nil
   end
 
-  return el
+  local blocks = List:new()
+  blocks:insert(pandoc.RawBlock('typst',
+    '#grid(\n  columns: (' .. table.concat(widths, ', ') ..
+    (#widths == 1 and ',' or '') .. '),\n  gutter: 0pt,\n  align: top,\n'))
+  for i, content in ipairs(cells) do
+    blocks:insert(pandoc.RawBlock('typst', '  ['))
+    blocks:extend(content)
+    blocks:insert(pandoc.RawBlock('typst', '  ]' .. (i < #cells and ',' or '')))
+  end
+  blocks:insert(pandoc.RawBlock('typst', ')'))
+  return blocks
 end
