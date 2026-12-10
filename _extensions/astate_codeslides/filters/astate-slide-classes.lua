@@ -620,7 +620,7 @@ end
 
 -- The start of a step page (see expand_steps).
 local function is_step_slide(block)
-  return block.t == 'RawBlock' and block.text == '#astate-step-slide()'
+  return block.t == 'RawBlock' and block.text:match('^#astate%-step%-slide%(') ~= nil
 end
 
 local function Header(elem)
@@ -834,14 +834,25 @@ local function fragment_rule(classes)
   if has(classes, 'fade-in-then-out') or has(classes, 'current-visible') then
     return { shown = 'at' }
   end
+  -- Effects on a fragment visible throughout, as Reveal's CSS gives them.
+  -- `grow` and `shrink` are CSS transforms, which do nothing to an inline
+  -- span in Reveal, so here too they only scale blocks.
   if has(classes, 'strike') then
-    return { shown = 'always', strike = true, when = 'from' }
+    return { shown = 'always', effect = '#strike[', when = 'from' }
   end
-  -- Visible throughout in Reveal; their effect (opacity, scale) has no
-  -- reflow-free equivalent here, so they are left as they are.
-  if has(classes, 'semi-fade-out') or has(classes, 'grow')
-      or has(classes, 'shrink') then
-    return { shown = 'always' }
+  if has(classes, 'semi-fade-out') then
+    return { shown = 'always', effect = '#astate-semi-fade[', when = 'from' }
+  end
+  if has(classes, 'grow') then
+    return { shown = 'always', effect = '#scale(130%)[', when = 'from',
+      block_only = true }
+  end
+  if has(classes, 'shrink') then
+    return { shown = 'always', effect = '#scale(70%)[', when = 'from',
+      block_only = true }
+  end
+  if has(classes, 'fade-in-then-semi-out') then
+    return { shown = 'from', effect = '#astate-semi-fade[', when = 'after' }
   end
   return { shown = 'from' }  -- fade-in and every other entrance
 end
@@ -851,6 +862,7 @@ local function at_step(when, k, s)
   if when == 'from' then return k >= s end
   if when == 'before' then return k < s end
   if when == 'at' then return k == s end
+  if when == 'after' then return k > s end
   return true
 end
 
@@ -950,24 +962,47 @@ local function is_pause(block)
   return block.t == 'Para' and pandoc.utils.stringify(block.content) == '. . .'
 end
 
-local function pauses_to_fragments(body)
-  local out, segment, paused = pandoc.List(), pandoc.List(), false
+local FRAG_GROUP = 'astate-frag-group'
+local pause_groups = 0
+
+-- Pandoc splits pauses in any block list, so this recurses into divs
+-- (columns, styled blocks).  `top` marks the slide's own block list, whose
+-- floats the slide layout lifts out: a float after a pause stays a float but
+-- joins its segment's step (they share an `astate-frag-group`).
+local function pauses_to_fragments(body, top)
+  local out, segment, floats, paused = pandoc.List(), pandoc.List(), pandoc.List(), false
   local function close()
-    if paused and #segment > 0 then
-      out:insert(pandoc.Div(segment, pandoc.Attr('', { 'fragment' })))
+    if paused and (#segment > 0 or #floats > 0) then
+      pause_groups = pause_groups + 1
+      local group = tostring(pause_groups)
+      if #segment > 0 then
+        out:insert(pandoc.Div(segment,
+          pandoc.Attr('', { 'fragment' }, { [FRAG_GROUP] = group })))
+      end
+      for _, f in ipairs(floats) do
+        f.classes:insert('fragment')
+        f.attributes[FRAG_GROUP] = group
+        out:insert(f)
+      end
     else
       out:extend(segment)
+      out:extend(floats)
     end
-    segment = pandoc.List()
+    segment, floats = pandoc.List(), pandoc.List()
   end
   for _, block in ipairs(body) do
     if is_pause(block) then
       close()
       paused = true
-    elseif is_float(block) then
-      out:insert(block)
     else
-      segment:insert(block)
+      if block.t == 'Div' then
+        block.content = pauses_to_fragments(block.content, false)
+      end
+      if top and is_float(block) then
+        floats:insert(block)
+      else
+        segment:insert(block)
+      end
     end
   end
   close()
@@ -1105,14 +1140,21 @@ end
 -- first, grouped by index in ascending order (gaps closed up), then every
 -- fragment without one, each its own step, in document order.
 local function number_fragments(blocks)
-  local seq, explicit = 0, {}
+  local seq, explicit, group_seq = 0, {}, {}
   local function mark(el)
     if not el.attr then
       return nil
     end
     local attr = custom_data(el) or el
     if has(attr.classes or {}, 'fragment') then
+      local group = el.attributes[FRAG_GROUP]
+      el.attributes[FRAG_GROUP] = nil
+      if group and group_seq[group] then
+        el.attributes[FRAG_SEQ] = tostring(group_seq[group])
+        return el
+      end
       seq = seq + 1
+      if group then group_seq[group] = seq end
       el.attributes[FRAG_SEQ] = tostring(seq)
       explicit[seq] = tonumber(attr.attributes['fragment-index']
         or attr.attributes['data-fragment-index'] or '')
@@ -1231,8 +1273,9 @@ local function blocks_at_step(blocks, step_of, k, keep_ids)
     local open
     if not at_step(rule.shown, k, s) then
       open = '#hide['
-    elseif rule.strike and at_step(rule.when, k, s) then
-      open = '#strike['
+    elseif rule.effect and at_step(rule.when, k, s)
+        and (is_block or not rule.block_only) then
+      open = rule.effect
     end
     if not open then
       return el
@@ -1254,16 +1297,16 @@ end
 
 -- One copy of the slide's laid-out body per step, or the body unchanged when
 -- it has no fragments.
-local function expand_steps(blocks, incremental)
-  local numbered, step_of, steps =
-    number_fragments(mark_incremental(split_code_steps(blocks), incremental))
-  if steps == 0 then
-    return blocks
-  end
+local function expand_steps(numbered, step_of, steps)
+  local notes = 0
+  pandoc.Blocks(numbered):walk({ Note = function() notes = notes + 1 end })
+  local step_slide = notes > 0
+    and string.format('#astate-step-slide(notes: %d)', notes)
+    or '#astate-step-slide()'
   local out = pandoc.List({ pandoc.RawBlock('typst', '#astate-step-save()') })
   for k = 0, steps do
     if k > 0 then
-      out:insert(pandoc.RawBlock('typst', '#astate-step-slide()'))
+      out:insert(pandoc.RawBlock('typst', step_slide))
     end
     local copy = numbered:map(function(b) return b:clone() end)
     out:extend(blocks_at_step(copy, step_of, k, k == 0))
@@ -1288,12 +1331,20 @@ local function LayoutSlides(doc)
       -- page cannot repeat; `.no-steps` opts a slide out.
       local steps_here = stepped and not (header and (header.level == 1
           or has(header.classes, 'no-steps')))
+      -- Fragments are numbered in source order before the layout moves
+      -- floats (notes, pinned blocks) to the front.
+      local step_of, steps = nil, 0
       if steps_here then
-        body = pauses_to_fragments(body)
+        local numbered
+        numbered, step_of, steps = number_fragments(mark_incremental(
+          split_code_steps(pauses_to_fragments(body, true)), incremental))
+        if steps > 0 then
+          body = numbered
+        end
       end
       local laid = layout_slide(header, body, auto_stretch)
-      if steps_here then
-        laid = expand_steps(laid, incremental)
+      if steps > 0 then
+        laid = expand_steps(laid, step_of, steps)
       end
       out:extend(laid)
     else

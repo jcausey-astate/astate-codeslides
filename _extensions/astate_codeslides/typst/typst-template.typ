@@ -333,14 +333,23 @@
 // `astate-step-slide()` instead of the slide's heading.  Numbered things on
 // the slide (figures, equations, footnotes) would count again on each copy,
 // so each copy resets them to their values where the slide's first copy
-// began (marked by `astate-step-save()`).
+// began (marked by `astate-step-save()`).  Footnotes are the exception: that
+// reset does not converge for them, so the filter counts the slide's notes and
+// each copy steps the counter back by that many (`notes`).
 #let astate-step-counters() = (
-  counter(footnote),
   counter(math.equation),
   ..(image, table, raw, "quarto-float-fig", "quarto-float-tbl", "quarto-float-lst")
     .map(k => counter(figure.where(kind: k))),
 )
 #let astate-step-save() = [#metadata(none)<astate-step-start>]
+
+// `.semi-fade-out` (and `.fade-in-then-semi-out`) once past its step: Reveal
+// drops it to half opacity.  Typst has no opacity for arbitrary content, so
+// the text is faded instead; images are left as they are.
+#let astate-semi-fade(body) = context {
+  let fill = text.fill
+  if type(fill) == color { set text(fill: fill.transparentize(50%)); body } else { body }
+}
 
 // Incremental lists.  An item not yet shown must lose its bullet or number
 // too, but a list has one marker for all its items, and `#hide` on the item's
@@ -365,10 +374,11 @@
   set enum(numbering: (..n) => astate-li-marker(std.numbering(numbering, ..n)), start: start)
   body
 }
-#let astate-step-slide() = {
+#let astate-step-slide(notes: 0) = {
   pagebreak(weak: true)
   [#metadata(none)<astate-step>]
   context slide-bar(slide-title.get())
+  if notes > 0 { counter(footnote).update(n => n - notes) }
   context {
     let start = query(selector(<astate-step-start>).before(here())).last().location()
     for c in astate-step-counters() {

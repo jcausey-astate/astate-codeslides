@@ -208,15 +208,20 @@ number counts slides, not pages.
 Per step: entrances appear at their step; `.fade-out` disappears;
 `.fade-in-then-out` / `.current-visible` show only at their step;
 `.highlight-red` (etc.) recolours its text from its step on, and
-`.highlight-current-*` only at it; `.strike` strikes through from its step.
-`.semi-fade-out`, `.grow` and `.shrink` are left as they are.
+`.highlight-current-*` only at it; `.strike` strikes through from its step;
+`.semi-fade-out` fades its text from its step (images are not faded), and
+`.fade-in-then-semi-out` appears and then fades; `.grow` / `.shrink` scale a
+block from its step without moving anything around it (on an inline span
+they do nothing, as in Reveal). Footnote text shows from the first step, as
+in Reveal, where it sits outside the fragment; only its marker waits.
 `## Title {.no-steps}` keeps one slide in its final state, and `#` section
 dividers are never split.
 
 Incremental lists (`incremental: true`, or a list inside `::: incremental`,
 but not inside `::: nonincremental`) step one item at a time, nested items
 included; an item not yet shown hides its bullet or number too. Each `. . .`
-pause at the top level of a slide starts a new step. `.r-stack` layers
+pause starts a new step, at the top level of a slide or inside a div or
+column, as Pandoc does for Reveal. `.r-stack` layers
 appear in turn, overlaid. Set `incremental` at the top level or under the
 Typst format: if it is set only under the revealjs format, the PDF never
 sees it.
