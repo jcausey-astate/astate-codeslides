@@ -84,8 +84,14 @@ end
 -- the CSS light-dark() function (style="fill: light-dark(rgb(...), rgb(...))").
 -- The inline style wins, but Typst's SVG renderer (resvg) can't parse
 -- light-dark(), so the fill falls back to the SVG default -- solid black.
--- We rewrite every light-dark(a, b) to its light value `a` and hand Typst the
--- cleaned bytes directly, so no extra files are written next to the sources.
+-- We rewrite every light-dark(a, b) to its light value `a` and point Typst at
+-- the cleaned copy.
+--
+-- The copy is written to <project>/.quarto/astate-svg/ (Quarto's scratch dir,
+-- normally git-ignored; Quarto runs typst with --root <project>, so it's
+-- readable from any deck) instead of being inlined as bytes("..."): Typst
+-- underlines the whole source span of a warning (e.g. "image contains foreign
+-- object"), and a multi-kilobyte inline string buries the message.
 
 -- Replace light-dark(a, b) with a. %b() matches balanced parentheses, so
 -- nested rgb(...) arguments are handled; the comma split is depth-aware.
@@ -115,18 +121,23 @@ local function read_file(path)
   return data
 end
 
+local function input_dir()
+  if quarto and quarto.doc and quarto.doc.input_file then
+    return pandoc.path.directory(quarto.doc.input_file)
+  end
+  return pandoc.system.get_working_directory()
+end
+
 -- Locate a local SVG referenced by `src`, trying the working directory first
--- and then the input document's directory.
+-- and then the input document's directory. Returns its contents and path.
 local function read_local_svg(src)
   if not src:lower():match('%.svg$') or src:match('^%a[%w+.-]*://') then
     return nil
   end
-  local data = read_file(src)
-  if not data and quarto and quarto.doc and quarto.doc.input_file then
-    data = read_file(pandoc.path.join({
-      pandoc.path.directory(quarto.doc.input_file), src }))
+  for _, path in ipairs({ src, pandoc.path.join({ input_dir(), src }) }) do
+    local data = read_file(path)
+    if data then return data, path end
   end
-  return data
 end
 
 -- Encode a Lua string as a Typst string literal.
@@ -135,12 +146,59 @@ local function typst_string(s)
   return '"' .. s .. '"'
 end
 
--- Returns the Typst expression for the image source: the plain path, or
--- bytes(...) holding a sanitized SVG when the original would render wrongly.
+-- Absolute path with `.` and `..` segments resolved (pandoc.path.normalize
+-- leaves `..` alone, so slides/../images/x.svg wouldn't match images/x.svg).
+local function absolute(path)
+  if not pandoc.path.is_absolute(path) then
+    path = pandoc.path.join({ pandoc.system.get_working_directory(), path })
+  end
+  local parts = {}
+  for _, seg in ipairs(pandoc.path.split(pandoc.path.normalize(path))) do
+    if seg == '..' then
+      if #parts > 1 then table.remove(parts) end
+    elseif seg ~= '.' then
+      table.insert(parts, seg)
+    end
+  end
+  return pandoc.path.join(parts)
+end
+
+-- Write the sanitized `svg` for source file `source_path` into the cache dir,
+-- mirroring the source's project-relative path (images/foo.svg ->
+-- .quarto/astate-svg/images/foo.svg). One cache file per source, overwritten
+-- only when its content changes, so stale versions never pile up.
+-- Returns the cache path relative to the input document (forward slashes, as
+-- Typst expects), or nil if it couldn't be written.
+local function write_cached_svg(source_path, svg)
+  local project_dir = (quarto and quarto.project and quarto.project.directory)
+    or input_dir()
+  local rel = pandoc.path.make_relative(absolute(source_path),
+    absolute(project_dir), true):gsub('\\', '/')
+  -- Sources outside the project: keep them inside the cache dir.
+  rel = rel:gsub('%.%./', '_parent_/')
+  local path = pandoc.path.join({ project_dir, '.quarto', 'astate-svg', rel })
+
+  if read_file(path) ~= svg then
+    pcall(pandoc.system.make_directory, pandoc.path.directory(path), true)
+    local f = io.open(path, 'wb')
+    if not f then return nil end
+    f:write(svg)
+    f:close()
+  end
+  return (pandoc.path.make_relative(absolute(path), absolute(input_dir()), true)
+    :gsub('\\', '/'))
+end
+
+-- Returns the Typst expression for the image source: the original path, or
+-- the path of a sanitized copy when the original would render wrongly.
 local function image_source(src)
-  local svg = read_local_svg(src)
+  local svg, source_path = read_local_svg(src)
   if svg and svg:find('light-dark(', 1, true) then
-    return 'bytes(' .. typst_string(strip_light_dark(svg)) .. ')'
+    local clean = strip_light_dark(svg)
+    local cached = write_cached_svg(source_path, clean)
+    if cached then return '"' .. cached .. '"' end
+    -- Couldn't write the cache: inline the bytes (noisier warnings, same render).
+    return 'bytes(' .. typst_string(clean) .. ')'
   end
   return '"' .. src .. '"'
 end
