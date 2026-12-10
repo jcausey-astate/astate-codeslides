@@ -854,6 +854,126 @@ local function at_step(when, k, s)
   return true
 end
 
+-- An incremental list item, wrapped (temporarily) in a fragment div of this
+-- class so that it is numbered and stepped like any other fragment.
+local LIST_ITEM = 'astate-step-item'
+
+local enum_styles = {
+  Decimal = '1', DefaultStyle = '1', Example = '1',
+  LowerAlpha = 'a', UpperAlpha = 'A', LowerRoman = 'i', UpperRoman = 'I',
+}
+
+-- The Typst numbering pattern for an ordered list's attributes.
+local function enum_numbering(attrs)
+  local n = enum_styles[attrs.style] or '1'
+  if attrs.delimiter == 'OneParen' then return n .. ')' end
+  if attrs.delimiter == 'TwoParens' then return '(' .. n .. ')' end
+  return n .. '.'
+end
+
+-- Make the items of incremental lists fragments, as Pandoc does for Reveal:
+-- every list when `incremental: true`, and every list inside an
+-- `.incremental` div, but none inside a `.nonincremental` one.  Nested
+-- lists follow the same setting, and their items are steps of their own.
+-- Each such list is wrapped in `astate-step-list` (see the template), which
+-- hides the marker of an item not yet shown.
+local function mark_incremental(blocks, on)
+  local out = pandoc.List()
+  for _, b in ipairs(blocks) do
+    if b.t == 'Div' then
+      local inner = on
+      if has(b.classes, 'incremental') then
+        inner = true
+      elseif has(b.classes, 'nonincremental') then
+        inner = false
+      end
+      b.content = mark_incremental(b.content, inner)
+      out:insert(b)
+    elseif b.t == 'BlockQuote' then
+      b.content = mark_incremental(b.content, on)
+      out:insert(b)
+    elseif b.t == 'BulletList' or b.t == 'OrderedList' then
+      b.content = b.content:map(function(item)
+        item = mark_incremental(item, on)
+        if on then
+          return { pandoc.Div(item, pandoc.Attr('', { 'fragment', LIST_ITEM })) }
+        end
+        return item
+      end)
+      if on then
+        local open = '#astate-step-list['
+        if b.t == 'OrderedList' then
+          open = string.format('#astate-step-list(numbering: "%s", start: %d)[',
+            enum_numbering(b.listAttributes), b.listAttributes.start)
+          b.listAttributes = pandoc.ListAttributes(1, 'DefaultStyle', 'DefaultDelim')
+        end
+        out:extend(wrap_blocks(open, { b }))
+      else
+        out:insert(b)
+      end
+    else
+      out:insert(b)
+    end
+  end
+  return out
+end
+
+-- A list item's blocks at a step where it is not yet shown.  Nested lists are
+-- left alone: their items are later steps and hide themselves.  The first
+-- hidden block carries the <astate-li-hidden> mark that hides the marker.
+local function hidden_item(blocks)
+  local out, mark = pandoc.List(), '#metadata(none)<astate-li-hidden>'
+  for _, b in ipairs(blocks) do
+    if b.t == 'BulletList' or b.t == 'OrderedList' or b.t == 'RawBlock' then
+      if mark ~= '' then
+        out:insert(pandoc.RawBlock('typst', '#hide[' .. mark .. ']'))
+        mark = ''
+      end
+      out:insert(b)
+    elseif b.t == 'Plain' or b.t == 'Para' then
+      b.content:insert(1, pandoc.RawInline('typst', '#hide[' .. mark))
+      b.content:insert(pandoc.RawInline('typst', ']'))
+      mark = ''
+      out:insert(b)
+    else
+      out:extend(wrap_blocks('#hide[' .. mark, { b }))
+      mark = ''
+    end
+  end
+  return out
+end
+
+-- `. . .` pauses (top level of the slide, as in Pandoc's Reveal writer): the
+-- blocks after each pause become one fragment.  Floats (notes, pinned blocks)
+-- stay outside, where the slide layout looks for them.
+local function is_pause(block)
+  return block.t == 'Para' and pandoc.utils.stringify(block.content) == '. . .'
+end
+
+local function pauses_to_fragments(body)
+  local out, segment, paused = pandoc.List(), pandoc.List(), false
+  local function close()
+    if paused and #segment > 0 then
+      out:insert(pandoc.Div(segment, pandoc.Attr('', { 'fragment' })))
+    else
+      out:extend(segment)
+    end
+    segment = pandoc.List()
+  end
+  for _, block in ipairs(body) do
+    if is_pause(block) then
+      close()
+      paused = true
+    elseif is_float(block) then
+      out:insert(block)
+    else
+      segment:insert(block)
+    end
+  end
+  close()
+  return out
+end
+
 -- Quarto keeps some elements (figures, tables and callouts with a
 -- caption or id) as custom nodes: a placeholder div whose identifier,
 -- classes and attributes live in a side table keyed by the div's
@@ -978,6 +1098,13 @@ local function blocks_at_step(blocks, step_of, k, keep_ids)
     end
     attr.classes = kept
 
+    if el.t == 'Div' and has(classes, LIST_ITEM) then
+      if at_step(rule.shown, k, s) then
+        return el.content
+      end
+      return hidden_item(el.content)
+    end
+
     local open
     if not at_step(rule.shown, k, s) then
       open = '#hide['
@@ -1004,8 +1131,9 @@ end
 
 -- One copy of the slide's laid-out body per step, or the body unchanged when
 -- it has no fragments.
-local function expand_steps(blocks)
-  local numbered, step_of, steps = number_fragments(blocks)
+local function expand_steps(blocks, incremental)
+  local numbered, step_of, steps =
+    number_fragments(mark_incremental(blocks, incremental))
   if steps == 0 then
     return blocks
   end
@@ -1026,15 +1154,23 @@ local function LayoutSlides(doc)
   end
   local auto_stretch = doc.meta['auto-stretch'] ~= false
   local stepped = steps_enabled(doc.meta)
+  -- Quarto passes `incremental: true` to pandoc as a writer option, not as
+  -- metadata.
+  local incremental = (PANDOC_WRITER_OPTIONS and PANDOC_WRITER_OPTIONS.incremental)
+    or doc.meta['incremental'] == true
   local out, header, body, started = pandoc.List(), nil, pandoc.List(), false
   local function flush()
     if started then
-      local laid = layout_slide(header, body, auto_stretch)
       -- A `#` section divider is laid out by its heading rule, which a step
       -- page cannot repeat; `.no-steps` opts a slide out.
-      if stepped and not (header and (header.level == 1
-          or has(header.classes, 'no-steps'))) then
-        laid = expand_steps(laid)
+      local steps_here = stepped and not (header and (header.level == 1
+          or has(header.classes, 'no-steps')))
+      if steps_here then
+        body = pauses_to_fragments(body)
+      end
+      local laid = layout_slide(header, body, auto_stretch)
+      if steps_here then
+        laid = expand_steps(laid, incremental)
       end
       out:extend(laid)
     else

@@ -65,6 +65,8 @@
 #let astate-bullet-1 = astate-bullet(2.2pt, astate-wine)
 #let astate-bullet-2 = astate-bullet(2.2pt, astate-red)
 #let astate-bullet-3 = astate-bullet(2.2pt, astate-lightred)
+// Levels 4+ use the same marker as level 3.
+#let astate-list-markers = (astate-bullet-1, astate-bullet-2, astate-bullet-3, astate-bullet-3, astate-bullet-3)
 
 // Counter used by the show footnote.entry rule to detect the first entry on
 // each page.  Reset to 0 in the page header so the count restarts per slide.
@@ -339,6 +341,30 @@
     .map(k => counter(figure.where(kind: k))),
 )
 #let astate-step-save() = [#metadata(none)<astate-step-start>]
+
+// Incremental lists.  An item not yet shown must lose its bullet or number
+// too, but a list has one marker for all its items, and `#hide` on the item's
+// body cannot reach it.  So in a list holding step items (wrapped in
+// `astate-step-list` by the filter) every marker leaves a metadata mark, and
+// a hidden item's body begins with an <astate-li-hidden> mark.  A marker is
+// laid out just before its own body, so it is hidden exactly when the next
+// mark after it is a hidden body.  The list itself is untouched, so its
+// spacing is identical whichever items are shown.
+#let astate-li-marker(m) = {
+  [#metadata(none)<astate-li-marker>]
+  context {
+    let next = query(
+      selector(<astate-li-marker>).or(<astate-li-hidden>).after(here(), inclusive: false))
+    if next.len() > 0 and next.first().label == <astate-li-hidden> { hide(m) } else { m }
+  }
+}
+// `numbering` and `start` replace the `set enum(...)` pandoc would emit for
+// an ordered list, which would otherwise override these markers.
+#let astate-step-list(numbering: "1.", start: 1, body) = {
+  set list(marker: astate-list-markers.map(astate-li-marker))
+  set enum(numbering: (..n) => astate-li-marker(std.numbering(numbering, ..n)), start: start)
+  body
+}
 #let astate-step-slide() = {
   pagebreak(weak: true)
   [#metadata(none)<astate-step>]
@@ -654,7 +680,7 @@
   // List styling with custom bullets
   // Levels 4+ will use the same marker as level 3
   set list(
-    marker: (astate-bullet-1, astate-bullet-2, astate-bullet-3, astate-bullet-3, astate-bullet-3),
+    marker: astate-list-markers,
     // Reveal: marker 10.2pt in from the margin, text 18.3pt in.
     indent: 10.2pt,
     body-indent: 3.7pt,

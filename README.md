@@ -211,8 +211,15 @@ Per step: entrances appear at their step; `.fade-out` disappears;
 `.highlight-current-*` only at it; `.strike` strikes through from its step.
 `.semi-fade-out`, `.grow` and `.shrink` are left as they are.
 `## Title {.no-steps}` keeps one slide in its final state, and `#` section
-dividers are never split. Incremental lists, the `. . .` pause marker and
-stepped `code-line-numbers` are not split into steps yet.
+dividers are never split.
+
+Incremental lists (`incremental: true`, or a list inside `::: incremental`,
+but not inside `::: nonincremental`) step one item at a time, nested items
+included; an item not yet shown hides its bullet or number too. Each `. . .`
+pause at the top level of a slide starts a new step. `.r-stack` layers
+appear in turn, overlaid. Set `incremental` at the top level or under the
+Typst format: if it is set only under the revealjs format, the PDF never
+sees it. Stepped `code-line-numbers` are not split into steps yet.
 
 ## Known limitations
 
