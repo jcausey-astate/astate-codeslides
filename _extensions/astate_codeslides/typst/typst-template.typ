@@ -487,7 +487,12 @@
 // this function, and labels the image <astate-stretch-img>.  The block takes
 // the slide's remaining height; inside it, the rest of the content is
 // measured without the image, and the image is scaled to what is left.
-#let astate-stretch(body) = block(width: 100%, height: 1fr, spacing: 0pt, layout(size => {
+//
+// The block keeps a paragraph gap above it.  Without it the image would start
+// at the bottom of the text before it, and Typst sets that bottom at the
+// baseline, so the image would cover the text's descenders.  The gap is weak
+// spacing, so a slide that starts with the image loses it.
+#let astate-stretch(body) = context block(width: 100%, height: 1fr, above: par.spacing, below: 0pt, layout(size => {
   let rest = measure(block(width: size.width, {
     show <astate-stretch-img>: none
     body
