@@ -77,16 +77,84 @@ local function get_size(elem)
   return '100%', CONTENT_HEIGHT_CAP
 end
 
+-- SVG sanitizing for Typst.
+--
+-- draw.io (and other dark-mode-aware tools) export colours twice: once as a
+-- presentation attribute (fill="#cbeefb") and again in an inline style using
+-- the CSS light-dark() function (style="fill: light-dark(rgb(...), rgb(...))").
+-- The inline style wins, but Typst's SVG renderer (resvg) can't parse
+-- light-dark(), so the fill falls back to the SVG default -- solid black.
+-- We rewrite every light-dark(a, b) to its light value `a` and hand Typst the
+-- cleaned bytes directly, so no extra files are written next to the sources.
+
+-- Replace light-dark(a, b) with a. %b() matches balanced parentheses, so
+-- nested rgb(...) arguments are handled; the comma split is depth-aware.
+local function strip_light_dark(s)
+  return (s:gsub('light%-dark(%b())', function(args)
+    local inner = args:sub(2, -2)
+    local depth = 0
+    for i = 1, #inner do
+      local c = inner:sub(i, i)
+      if c == '(' then
+        depth = depth + 1
+      elseif c == ')' then
+        depth = depth - 1
+      elseif c == ',' and depth == 0 then
+        return (strip_light_dark(inner:sub(1, i - 1)):match('^%s*(.-)%s*$'))
+      end
+    end
+    return inner
+  end))
+end
+
+local function read_file(path)
+  local f = io.open(path, 'rb')
+  if not f then return nil end
+  local data = f:read('a')
+  f:close()
+  return data
+end
+
+-- Locate a local SVG referenced by `src`, trying the working directory first
+-- and then the input document's directory.
+local function read_local_svg(src)
+  if not src:lower():match('%.svg$') or src:match('^%a[%w+.-]*://') then
+    return nil
+  end
+  local data = read_file(src)
+  if not data and quarto and quarto.doc and quarto.doc.input_file then
+    data = read_file(pandoc.path.join({
+      pandoc.path.directory(quarto.doc.input_file), src }))
+  end
+  return data
+end
+
+-- Encode a Lua string as a Typst string literal.
+local function typst_string(s)
+  s = s:gsub('\\', '\\\\'):gsub('"', '\\"'):gsub('\r', '\\r'):gsub('\n', '\\n')
+  return '"' .. s .. '"'
+end
+
+-- Returns the Typst expression for the image source: the plain path, or
+-- bytes(...) holding a sanitized SVG when the original would render wrongly.
+local function image_source(src)
+  local svg = read_local_svg(src)
+  if svg and svg:find('light-dark(', 1, true) then
+    return 'bytes(' .. typst_string(strip_light_dark(svg)) .. ')'
+  end
+  return '"' .. src .. '"'
+end
+
 function Image(elem)
   local align = get_alignment(elem)
   local width, height = get_size(elem)
-  local src = elem.src
+  local src = image_source(elem.src)
 
   -- The wrapping block gives the percentages something real to resolve
   -- against; see the note on CONTENT_HEIGHT_CAP above.
   -- fit: contain keeps aspect ratio while respecting both width and height caps.
   local typst = string.format(
-    '#block(width: 100%%)[#align(%s)[#image("%s", width: %s, height: %s, ' ..
+    '#block(width: 100%%)[#align(%s)[#image(%s, width: %s, height: %s, ' ..
     'fit: "contain")]]',
     align, src, width, height
   )
