@@ -188,6 +188,32 @@ reserves its own space, so the slide body never runs underneath it.
 speaker notes, transitions and animations work here and are flattened or
 dropped in the PDF rather than leaking into it.
 
+### Fragments in the PDF
+
+By default the PDF shows each slide as it looks after its last reveal step,
+which suits handouts. To present from the PDF, set
+
+```yaml
+pdf-fragments: steps
+```
+
+in the deck's front matter, in `_quarto.yml` (top level or under the
+`astate_codeslides-typst` format), or for one render with
+`-M pdf-fragments:steps`. A slide with `.fragment`s then becomes one page per
+step, in Reveal's order (`fragment-index` groups first, then the rest in
+document order), starting from a page with no fragment shown. Hidden
+fragments keep their space, so nothing moves between pages, and the slide
+number counts slides, not pages.
+
+Per step: entrances appear at their step; `.fade-out` disappears;
+`.fade-in-then-out` / `.current-visible` show only at their step;
+`.highlight-red` (etc.) recolours its text from its step on, and
+`.highlight-current-*` only at it; `.strike` strikes through from its step.
+`.semi-fade-out`, `.grow` and `.shrink` are left as they are.
+`## Title {.no-steps}` keeps one slide in its final state, and `#` section
+dividers are never split. Incremental lists, the `. . .` pause marker and
+stepped `code-line-numbers` are not split into steps yet.
+
 ## Known limitations
 
 - Leading indentation inside an `.algorithm` quote is lost — pandoc strips it

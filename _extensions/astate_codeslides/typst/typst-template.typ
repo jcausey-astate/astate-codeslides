@@ -265,6 +265,13 @@
   }
 }
 
+// Slide numbers.  With `pdf-fragments: steps` one slide may span several
+// pages; each page after its first carries an <astate-step> marker, and the
+// numbers discount them so they count slides, as Reveal's `c/t` does.
+#let astate-steps-through(p) = query(<astate-step>).filter(m => m.location().page() <= p).len()
+#let astate-slide-number() = counter(page).get().first() - astate-steps-through(here().page())
+#let astate-slide-total() = counter(page).final().first() - query(<astate-step>).len()
+
 // The scarlet title bar: title on the left, `N / M` on the right.  Drawn with
 // `place` so it does not occupy flow space, and over-wide with negative offsets
 // so it bleeds to all three edges.
@@ -295,9 +302,9 @@
           context text(
             size: 9.5pt,
             weight: "regular",
-            str(counter(page).get().first())
+            str(astate-slide-number())
               + " / "
-              + str(counter(page).final().first())
+              + str(astate-slide-total())
           ),
         )
       }
@@ -317,6 +324,31 @@
 #let continuation-slide() = {
   pagebreak(weak: true)
   context slide-bar(slide-title.get())
+}
+
+// Fragment steps (`pdf-fragments: steps`): the filter writes a slide with
+// fragments once per step.  Every copy after the first starts with
+// `astate-step-slide()` instead of the slide's heading.  Numbered things on
+// the slide (figures, equations, footnotes) would count again on each copy,
+// so each copy resets them to their values where the slide's first copy
+// began (marked by `astate-step-save()`).
+#let astate-step-counters() = (
+  counter(footnote),
+  counter(math.equation),
+  ..(image, table, raw, "quarto-float-fig", "quarto-float-tbl", "quarto-float-lst")
+    .map(k => counter(figure.where(kind: k))),
+)
+#let astate-step-save() = [#metadata(none)<astate-step-start>]
+#let astate-step-slide() = {
+  pagebreak(weak: true)
+  [#metadata(none)<astate-step>]
+  context slide-bar(slide-title.get())
+  context {
+    let start = query(selector(<astate-step-start>).before(here())).last().location()
+    for c in astate-step-counters() {
+      c.update(c.at(start))
+    }
+  }
 }
 
 // The deck's `code-scale` option (1 = the theme's own code-block size).
@@ -781,7 +813,7 @@
 
     // Only on content slides (page > 1)
     if page-num > 1 {
-      let progress = (page-num - 2) / calc.max(1, total-pages - 2)
+      let progress = (astate-slide-number() - 2) / calc.max(1, astate-slide-total() - 2)
 
       place(
         top + left,

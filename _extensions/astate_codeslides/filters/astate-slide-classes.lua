@@ -618,6 +618,11 @@ local function starts_slide(block)
     or block.t == 'HorizontalRule'
 end
 
+-- The start of a step page (see expand_steps).
+local function is_step_slide(block)
+  return block.t == 'RawBlock' and block.text == '#astate-step-slide()'
+end
+
 local function Header(elem)
   if is_typst or not is_inverse(elem) then
     return nil
@@ -649,12 +654,22 @@ local function Pandoc(doc)
     out:insert(block)
     i = i + 1
     if is_inverse(block) then
-      local body = pandoc.List()
-      while i <= #blocks and not starts_slide(blocks[i]) do
-        body:insert(blocks[i])
-        i = i + 1
-      end
-      out:extend(wrap_blocks('#astate-inverse-slide[', body))
+      -- Each step page of a stepped slide (`pdf-fragments: steps`) is dark
+      -- too, so each gets its own wrapper and marker.
+      repeat
+        local body = pandoc.List()
+        while i <= #blocks and not starts_slide(blocks[i])
+            and not is_step_slide(blocks[i]) do
+          body:insert(blocks[i])
+          i = i + 1
+        end
+        out:extend(wrap_blocks('#astate-inverse-slide[', body))
+        local more = i <= #blocks and is_step_slide(blocks[i])
+        if more then
+          out:insert(blocks[i])
+          i = i + 1
+        end
+      until not more
     end
   end
   doc.blocks = out
@@ -764,15 +779,264 @@ local function layout_slide(header, body, auto_stretch)
   return out
 end
 
+--------------------------------------------------------------------------
+-- Fragment steps (Typst, `pdf-fragments: steps`)
+--
+-- By default a PDF shows each slide as it looks after its last reveal step
+-- (see Span and the `.r-stack` case in Div).  With `pdf-fragments: steps` a
+-- slide with fragments becomes one page per step instead, as Reveal shows it:
+-- page 0 with no fragment shown, then one page per step.
+--
+-- Every page lays out the whole slide; a fragment not shown at a step is
+-- wrapped in `#hide`, which keeps its space just as Reveal's
+-- `visibility: hidden` does, so nothing moves from page to page and
+-- `astate-fit` picks the same scale on each.
+--
+-- Pages after the first open with `#astate-step-slide()` rather than a copy
+-- of the heading: the heading would add a second outline entry and a second
+-- copy of its label.  The template repaints the title bar from its slide-title
+-- state, leaves a marker that keeps the slide number from advancing, and
+-- restores the figure/footnote/equation counters saved on the first page.
+-- Identifiers are kept on the first page only, so each label occurs once.
+--------------------------------------------------------------------------
+
+local FRAG_SEQ = 'astate-frag-seq'
+
+-- Classes that only describe the fragment's animation.  `highlight-*` and
+-- `highlight-current-*` are handled separately, as they become text colours.
+local fragment_styles = {
+  'fragment', 'fade-in', 'fade-out', 'fade-up', 'fade-down', 'fade-left',
+  'fade-right', 'fade-in-then-out', 'fade-in-then-semi-out', 'current-visible',
+  'semi-fade-out', 'grow', 'shrink', 'strike', 'custom',
+}
+
+local function steps_enabled(meta)
+  local v = meta['pdf-fragments']
+  return v ~= nil and pandoc.utils.stringify(v) == 'steps'
+end
+
+-- How a fragment behaves across steps: which steps it is shown at, relative
+-- to its own step `s`, and any style it gains.
+local function fragment_rule(classes)
+  for name in pairs(colors) do
+    if has(classes, 'highlight-current-' .. name) then
+      return { shown = 'always', color = name, when = 'at' }
+    end
+  end
+  for name in pairs(colors) do
+    if has(classes, 'highlight-' .. name) then
+      return { shown = 'always', color = name, when = 'from' }
+    end
+  end
+  if has(classes, 'fade-out') then
+    return { shown = 'before' }
+  end
+  if has(classes, 'fade-in-then-out') or has(classes, 'current-visible') then
+    return { shown = 'at' }
+  end
+  if has(classes, 'strike') then
+    return { shown = 'always', strike = true, when = 'from' }
+  end
+  -- Visible throughout in Reveal; their effect (opacity, scale) has no
+  -- reflow-free equivalent here, so they are left as they are.
+  if has(classes, 'semi-fade-out') or has(classes, 'grow')
+      or has(classes, 'shrink') then
+    return { shown = 'always' }
+  end
+  return { shown = 'from' }  -- fade-in and every other entrance
+end
+
+local function at_step(when, k, s)
+  if when == 'always' then return true end
+  if when == 'from' then return k >= s end
+  if when == 'before' then return k < s end
+  if when == 'at' then return k == s end
+  return true
+end
+
+-- Quarto keeps some elements (figures, tables and callouts with a
+-- caption or id) as custom nodes: a placeholder div whose identifier,
+-- classes and attributes live in a side table keyed by the div's
+-- `__quarto_custom_id`.  A cloned placeholder still points at the same entry.
+local function custom_data(el)
+  if el.t ~= 'Div' or el.attributes.__quarto_custom ~= 'true' then
+    return nil
+  end
+  local ast = quarto._quarto and quarto._quarto.ast
+  return ast and ast.custom_node_data[el.attributes.__quarto_custom_id]
+end
+
+-- Give a cloned placeholder its own side-table entry, so its classes can be
+-- changed per step, and rename its identifier unless it keeps it.
+local function fork_custom(el, data, suffix, keep_id)
+  local copy = setmetatable({}, getmetatable(data))
+  for key, value in pairs(data) do
+    if (key == 'classes' or key == 'attributes') and value.clone then
+      value = value:clone()
+    end
+    rawset(copy, key, value)
+  end
+  rawset(copy, '__quarto_custom_node', el)
+  if not keep_id and copy.identifier and copy.identifier ~= '' then
+    -- Renamed, not removed: an unlabelled float would lose its number.
+    rawset(copy, 'identifier', copy.identifier .. '-astate-step-' .. suffix)
+  end
+  local id = el.attributes.__quarto_custom_id .. '-astate-step-' .. suffix
+  quarto._quarto.ast.custom_node_data[id] = copy
+  el.attributes.__quarto_custom_id = id
+  return copy
+end
+
+-- Tag each fragment with its document-order number and work out its step,
+-- as Reveal's sortFragments does: fragments with a `fragment-index` come
+-- first, grouped by index in ascending order (gaps closed up), then every
+-- fragment without one, each its own step, in document order.
+local function number_fragments(blocks)
+  local seq, explicit = 0, {}
+  local function mark(el)
+    if not el.attr then
+      return nil
+    end
+    local attr = custom_data(el) or el
+    if has(attr.classes or {}, 'fragment') then
+      seq = seq + 1
+      el.attributes[FRAG_SEQ] = tostring(seq)
+      explicit[seq] = tonumber(attr.attributes['fragment-index']
+        or attr.attributes['data-fragment-index'] or '')
+      return el
+    end
+    return nil
+  end
+  blocks = pandoc.Blocks(blocks):walk({
+    traverse = 'topdown', Block = mark, Inline = mark })
+
+  local indices, seen = {}, {}
+  for i = 1, seq do
+    local idx = explicit[i]
+    if idx and not seen[idx] then
+      seen[idx] = true
+      indices[#indices + 1] = idx
+    end
+  end
+  table.sort(indices)
+  local rank = {}
+  for r, idx in ipairs(indices) do rank[idx] = r end
+
+  local step_of, steps = {}, #indices
+  for i = 1, seq do
+    if explicit[i] then
+      step_of[i] = rank[explicit[i]]
+    else
+      steps = steps + 1
+      step_of[i] = steps
+    end
+  end
+  return blocks, step_of, steps
+end
+
+-- Divs whose structure a later pass looks for (`.column` inside `.columns`,
+-- and the paired half-width columns) keep their div and hide its contents.
+local function keeps_div(classes)
+  return has(classes, 'column') or leading_column(classes) ~= nil
+    or has(classes, 'pull-right') or has(classes, 'right-column')
+end
+
+-- The slide's blocks as they stand at step `k`.  Identifiers are kept only
+-- when `keep_ids` is set (the slide's first page), so each label occurs once.
+local function blocks_at_step(blocks, step_of, k, keep_ids)
+  local function apply(el, is_block)
+    if not el.attr then
+      return nil
+    end
+    local attr = el
+    local data = custom_data(el)
+    if data then
+      attr = fork_custom(el, data, tostring(k), keep_ids)
+    elseif not keep_ids then
+      el.identifier = ''
+    end
+    local seq = tonumber(el.attributes[FRAG_SEQ] or '')
+    if not seq then
+      return el
+    end
+    local s = step_of[seq]
+    el.attributes[FRAG_SEQ] = nil
+    attr.attributes['fragment-index'] = nil
+    attr.attributes['data-fragment-index'] = nil
+
+    local classes = normalise(attr.classes)
+    local rule = fragment_rule(classes)
+    local kept = pandoc.List()
+    for _, c in ipairs(classes) do
+      local animation = c:match('^highlight%-') or has(fragment_styles, c)
+      if not animation then kept:insert(c) end
+    end
+    -- A highlight fragment recolours the text (see Span); `.red` etc. are
+    -- the text colours, so the span or div is then styled like any other.
+    if rule.color and at_step(rule.when, k, s) then
+      kept:insert(1, rule.color)
+    end
+    attr.classes = kept
+
+    local open
+    if not at_step(rule.shown, k, s) then
+      open = '#hide['
+    elseif rule.strike and at_step(rule.when, k, s) then
+      open = '#strike['
+    end
+    if not open then
+      return el
+    end
+    if not is_block then
+      return wrap_inlines(open, { el })
+    end
+    if el.t == 'Div' and not data and keeps_div(kept) then
+      el.content = wrap_blocks(open, el.content)
+      return el
+    end
+    return wrap_blocks(open, { el })
+  end
+  return pandoc.Blocks(blocks):walk({
+    Block = function(el) return apply(el, true) end,
+    Inline = function(el) return apply(el, false) end,
+  })
+end
+
+-- One copy of the slide's laid-out body per step, or the body unchanged when
+-- it has no fragments.
+local function expand_steps(blocks)
+  local numbered, step_of, steps = number_fragments(blocks)
+  if steps == 0 then
+    return blocks
+  end
+  local out = pandoc.List({ pandoc.RawBlock('typst', '#astate-step-save()') })
+  for k = 0, steps do
+    if k > 0 then
+      out:insert(pandoc.RawBlock('typst', '#astate-step-slide()'))
+    end
+    local copy = numbered:map(function(b) return b:clone() end)
+    out:extend(blocks_at_step(copy, step_of, k, k == 0))
+  end
+  return out
+end
+
 local function LayoutSlides(doc)
   if not is_typst then
     return nil
   end
   local auto_stretch = doc.meta['auto-stretch'] ~= false
+  local stepped = steps_enabled(doc.meta)
   local out, header, body, started = pandoc.List(), nil, pandoc.List(), false
   local function flush()
     if started then
-      out:extend(layout_slide(header, body, auto_stretch))
+      local laid = layout_slide(header, body, auto_stretch)
+      -- A `#` section divider is laid out by its heading rule, which a step
+      -- page cannot repeat; `.no-steps` opts a slide out.
+      if stepped and not (header and (header.level == 1
+          or has(header.classes, 'no-steps'))) then
+        laid = expand_steps(laid)
+      end
+      out:extend(laid)
     else
       out:extend(body)  -- before the first slide: title-slide material
     end
