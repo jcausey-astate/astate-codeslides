@@ -38,17 +38,33 @@ wrapping, and projection legibility match across formats.
 | | Reveal | Typst |
 |---|---|---|
 | Slide | 1050 × 700 | `250.5 × 167 mm` |
-| Content column | Full slide width within Reveal's native `margin: 0.1` | Page width less `x: 1.2em` margin |
-| Image height cap | `auto-stretch: true` for standalone figures | `110 mm` (66% of slide height) |
+| Content column | Full slide width within Reveal's native `margin: 0.1` | Page width less `35.8pt` margins |
+| Image height cap | `auto-stretch: true` for standalone figures | Same rule, emulated (`astate-stretch`) |
 
 Reveal's default deck is 1050 × 700 (3:2), which keeps projected content large on
 non-16:9 displays and preserves existing line wrapping. The Typst page matches
-that 3:2 aspect (`250.5 × 167 mm`) with matching `20.5pt` body text and `20pt`
-header bar.
+that 3:2 aspect (`250.5 × 167 mm`) and reproduces what Reveal *shows*, not its
+logical layout: Reveal scales the 1050 × 700 slide to 90% inside the window
+(`margin: 0.1`) while its title bar, footer and progress bar span the full
+window. Treating the PDF page as that window (1px = 0.6763pt), measured in a
+1050 × 700 window:
+
+| | Reveal (window px) | Typst |
+|---|---|---|
+| Body text | 30.67px × 0.9 | `18.67pt` |
+| Body area | x 53–998, y 35–665 | margins `x: 35.8pt`, `bottom: 23.7pt`; first line where Reveal's is |
+| Title bar | 29px | `19.6pt` |
+| Footer / progress | y 678–692 / 695–700 | fixed in the page foreground |
+| Slide notes (`.footnotes`) | 12px × 0.9, bottom of the body area | `7.3pt`, bottom float |
+| Lists | text 27px in, items 48px apart | `18.3pt` in, items `32.5pt` apart |
+
+`typst/typst-template.typ` keeps these as `astate-*` constants at the top of the file.
 
 Reveal keeps `auto-stretch: true` so standalone figures expand to fill the
 available slide height, while inline/non-stretched images default to `50%` width
-unless given an explicit size class or `width="N%"`.
+unless given an explicit size class or `width="N%"`. Typst applies Quarto's same
+rules (one image on the slide, alone in a top-level paragraph, no `.nostretch`,
+no height) and sizes that image to the space left after the rest of the slide.
 
 ## 3. Chrome
 
@@ -56,7 +72,7 @@ unless given an explicit size class or `width="N%"`.
 |---|---|---|
 | Top bar | Scarlet band, slide title, home-button logo, `N / M` | Scarlet band, slide title, `N / M` |
 | Home button | Logo navigates up one level | N/A — no navigation in a PDF |
-| Footer | `course • decktitle` | `course • decktitle` |
+| Footer | `footer` if set, else `course • decktitle` | Same |
 | Progress | Built-in `progress` element, scarlet on grey | `rect` progress bar, scarlet on grey |
 | Title slide | `partials/title-slide.html` | `template()` title branch |
 
@@ -168,13 +184,28 @@ Spacing: `.tight` (compress paragraphs and list items), `.morespace` (expand),
 | `.smaller` | 0.80em |
 | `.aside` | Grey filled, italic, supplementary box |
 | `.aside-small` | Small muted note anchored at the slide bottom |
-| `.footnotes` | Unnumbered note at the slide bottom, styled like a footnote entry; sits above any numbered footnotes |
+| `.footnotes` | Unnumbered small note at the slide bottom; sits above any numbered footnotes. In Typst it reserves its own space, so the body cannot run underneath it |
 | `.nolines` | Table with no rules at all |
+| `.center` | Centred contents; on a span, a centred line of its own (`.center-inline` keeps it in its line). A centred table moves as a whole; its cells stay left-aligned |
+| `.left-bar-<color>` | Colour bar down the left edge (red, blue, green, yellow, orange, purple, black, gray/grey); on a block or span |
+| `.space-above-<N>`, `.space-below-<N>` | Replace the space above / below a block, image, or code block with N em (`05` = 0.5, `075` = 0.75, `1`, `15` = 1.5, `175` = 1.75, `2`–`10`) |
+| `.pin-bottom` | Pinned to the bottom of the slide, above any notes. Reveal positions it absolutely; Typst floats it, so the body cannot run underneath it |
+| `.pin-right` | Shrunk to fit and pushed against the right edge; its lines stay left-aligned. On a `.column`, applies to each block in it; also works on a code block |
+| `.codelike` | Block: looks like a plain code block (code font, 0.8em, 1.33em lines, thin border) but parses markdown; write it as a line block (`\| ` lines) to keep line breaks and indentation. Span: inline-code look, unbreakable. A size class on the same element replaces the 0.8em |
+| `.refbox` | Small (0.717em) grey rounded box, with extra space above; `.tight` drops that space |
+| `.rounded-box` | Thin rounded outline around a span or block |
+| `.nowrap` | (span) No line breaks inside |
+| `.indent`, `.indent-1` … `.indent-5` | Left padding in 0.33in steps |
+| `.hypothetical` | Lightly shaded slate-blue box for "what if" material; an opening heading (`###`) or `[Title]{.heading}` becomes a title strip |
+| `.r-stack` | Reveal stacks its children in one place; Typst shows the final state: the layers still visible after the last fragment, overlaid |
+
+**Code size.** `code-scale: N` in a deck's (or project's) metadata scales
+code blocks by N in both formats (default 1).
 
 ## 8. Images
 
 Standalone figures fill the available slide height (Reveal via `auto-stretch`,
-Typst capped to `110mm` at `100%` width). In Reveal, inline/non-stretched images
+Typst by the same rules; other images are capped to `110mm` at `100%` width). In Reveal, inline/non-stretched images
 default to `50%` width; `.right` defaults to `50%` width in both formats.
 Explicit size classes or `width="N%"` override:
 

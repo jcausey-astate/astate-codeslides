@@ -56,6 +56,13 @@ local function get_size(elem)
   width_out  = parse_dim(w)
   height_out = parse_dim(h)
 
+  -- Reveal caps an image at its container's width (`max-width`), so a
+  -- width over 100% (e.g. to enlarge a picture inside a column) stops there.
+  local pct = width_out and tonumber(width_out:match('^(%d+)%%$'))
+  if pct and pct > 100 then
+    width_out = '100%'
+  end
+
   -- If the user specified explicit dimension(s), honour them exactly.
   -- Use "auto" for whichever axis was not specified so Typst preserves aspect ratio.
   if width_out or height_out then
@@ -205,8 +212,16 @@ end
 
 function Image(elem)
   local align = get_alignment(elem)
-  local width, height = get_size(elem)
   local src = image_source(elem.src)
+
+  -- Reveal's auto-stretch (marked by astate-slide-classes.lua): natural size
+  -- here; `astate-stretch` in the template scales it to the space left.
+  if elem.classes:includes('astate-stretch-img') then
+    return pandoc.RawInline('typst', string.format(
+      '#align(%s)[#image(%s)<astate-stretch-img>]', align, src))
+  end
+
+  local width, height = get_size(elem)
 
   -- The wrapping block gives the percentages something real to resolve
   -- against; see the note on CONTENT_HEIGHT_CAP above.

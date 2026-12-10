@@ -18,8 +18,9 @@ Reveal lays `.column` divs out as inline blocks of exactly the given width with
 no gap between them; authors who want space add a spacer column (e.g. a
 `width="4%"` column holding `\`).  So the grid has no gutter: a gutter would
 be added on top of widths that already sum to 100% and push the last column
-past the slide edge.  A column without a width takes an equal share of what is
-left (`1fr`), and the cells are top-aligned, as Reveal's are.
+past the slide edge.  Reveal's columns are table cells, so a column without a
+width is sized to its content by table auto-layout; Typst's `auto` grid
+columns do the same.  Cells are top-aligned, as Reveal's are.
 
 Classes on the `.columns` and `.column` divs (`.small-70` etc.) have already
 been applied by astate-slide-classes.lua, which keeps both divs in place for
@@ -31,7 +32,7 @@ local List = require 'pandoc.List'
 -- Typst width for a `.column`'s `width` attribute.
 local function typst_width(width)
   if width == nil or width == '' then
-    return '1fr'
+    return 'auto'
   end
   width = width:gsub('%s+', '')
   if width:match('^[%d.]+$') then
@@ -49,7 +50,7 @@ local function typst_width(width)
     local px = tonumber(width:match('^([%d.]+)'))
     return string.format('%.2f%%', px / 1050 * 100)
   end
-  return '1fr'
+  return 'auto'
 end
 
 function Div(el)

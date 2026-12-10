@@ -17,6 +17,9 @@ contributes:
       title-as-header: true
       hide-from-titleSlide: text
       filters:
+        # `.hypothetical`'s opening heading (see the filter).
+        - at: pre-ast
+          path: filters/layout-helpers.lua
         - reveal-header
         - at: pre-quarto
           path: filters/slide-header.lua
@@ -35,8 +38,13 @@ contributes:
       font-paths:
         - typst/fonts
       filters:
+        # Layout helper classes must see divs before Quarto builds callouts.
+        - at: pre-ast
+          path: filters/layout-helpers.lua
         - filters/astate-slide-classes.lua
         - filters/columns.lua
         - filters/image-sizing.lua
       shift-heading-level-by: 0
+      # Quarto's revealjs format numbers code lines by default; match it.
+      code-line-numbers: true
       keep-typ: false

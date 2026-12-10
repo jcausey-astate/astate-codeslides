@@ -15,7 +15,26 @@
 // Custom slide colors (not A-State branded)
 #let slide-blue = rgb("#1A5490")      // Darker blue for diagrams/emphasis
 #let astate-muted = rgb("#5A5A5A")    // Blockquotes, captions, asides
-#let astate-margin-x = 1.2em          // Horizontal page margin for 3:2 slide parity
+// Slide geometry, mapped from what Reveal actually shows on screen.
+//
+// Reveal lays the slide out at 1050 x 700 and then scales it into the window
+// with Quarto's default `margin: 0.1`, i.e. to 90%, centred; the title bar,
+// footer and progress bar are full-window overlays outside that scaled box.
+// The PDF page is the window: 1px of a 1050 x 700 window is 0.6763pt here.
+// Measured in a 1050 x 700 window:
+//   - slide box (body area): x 53..998, y 35..665
+//   - first line of body text: line box top at y 70
+//   - body text: 30.67px logical x 0.9 = 27.6px on screen  -> 18.67pt
+//   - footer text at y 678..692, progress bar at y 695..700
+//   - slide notes: 12px logical (10.8px), bottom-aligned at y 665
+#let astate-body-size = 18.67pt
+#let astate-code-inline = rgb("#4758AB") // Reveal's inline code colour
+#let astate-margin-x = 35.8pt         // 53px
+#let astate-margin-top = 48pt         // first body line where Reveal's is
+#let astate-margin-bottom = 23.7pt    // body ends at 665px, as Reveal's does
+#let astate-bar-height = 19.6pt       // 29px
+#let astate-bar-inset = 25pt          // title text sits closer to the edge than the body
+#let astate-note-size = 7.3pt         // 10.8px
 
 // `.inverse` dark slide.  The background is the theme's `.inverse` value; the
 // text colours are what Reveal actually renders, since its dark-background
@@ -29,11 +48,11 @@
 // The box must be given an explicit width and height.  Without them it is
 // zero-sized, `place` resolves against nothing, and the squares drift below
 // and left of their own line -- which is what they used to do.  `baseline`
-// then lifts the marker to sit with the text rather than hang under it.
+// 0pt sits the marker on the baseline, as Reveal's list-style-image does.
 #let astate-bullet(size, color) = box(
   width: size * 2,
   height: size * 2,
-  baseline: size,
+  baseline: 0pt,
   {
     place(top + left, square(size: size, fill: color))
     place(top + left, dx: size, square(size: size, fill: color))
@@ -41,23 +60,36 @@
   },
 )
 
-#let astate-bullet-1 = astate-bullet(4pt, astate-wine)
-#let astate-bullet-2 = astate-bullet(3pt, astate-red)
-#let astate-bullet-3 = astate-bullet(2.5pt, astate-lightred)
+// Reveal's marker is the same small image at every level, drawn about 4.4pt
+// wide on screen.
+#let astate-bullet-1 = astate-bullet(2.2pt, astate-wine)
+#let astate-bullet-2 = astate-bullet(2.2pt, astate-red)
+#let astate-bullet-3 = astate-bullet(2.2pt, astate-lightred)
 
 // Counter used by the show footnote.entry rule to detect the first entry on
 // each page.  Reset to 0 in the page header so the count restarts per slide.
 #let slide-note-fn-counter = counter("slide-note-fn-on-page")
 
-// slide-note: places an unnumbered note at the bottom of the slide, styled to
-// match footnote entries, appearing above any numbered footnotes on the page.
+// The note text itself, matching Reveal's `.footnotes`: small, plain, no rule.
+#let slide-note-block(body) = block(width: 100%, {
+  set text(size: astate-note-size)
+  set par(leading: 0.45em, spacing: 0.6em)
+  body
+})
+
+// slide-note: an unnumbered note at the bottom of the slide, appearing above
+// any numbered footnotes on the page.
 //
 // Rendering strategy:
 //   - The body is emitted as a metadata element so it can be queried by page
 //     regardless of source order relative to any footnote calls.
 //   - When numbered footnotes coexist, the show footnote.entry rule (below)
-//     prepends the slide-note above the first entry with a single separator.
-//   - When no numbered footnotes exist, place(bottom + left) renders it.
+//     prepends the slide-note above the first entry.
+//   - Otherwise it is a bottom *float*, so the body flows above it instead of
+//     running underneath (Reveal positions it absolutely, which is the same
+//     picture whenever the body is short enough not to reach it).  A float
+//     only reserves space below content that comes after it, so the shared
+//     filter moves each slide's note to the top of the slide.
 #let slide-note(body) = {
   [#metadata(body)<slide-note>]
 
@@ -65,19 +97,7 @@
     let loc = here()
     let fn-count = query(footnote.entry).filter(e => e.location().page() == loc.page()).len()
     if fn-count == 0 {
-      let notes = query(<slide-note>).filter(e => e.location().page() == loc.page())
-      if notes.len() > 0 {
-        place(
-          bottom + left,
-          block(
-            width: 100%,
-            {
-              line(length: 30%, stroke: 0.5pt + luma(150))
-              pad(left: 0.585em, text(size: 0.65em, notes.last().value))
-            }
-          )
-        )
-      }
+      place(bottom + left, float: true, clearance: 0.6em, slide-note-block(body))
     }
   }
 }
@@ -93,6 +113,158 @@
 // heading that sets the title, and show the previous slide's title.
 #let slide-title = state("astate-slide-title", none)
 
+// A block pinned to the bottom of the slide (e.g. a course's `.pin-bottom`).
+// Like a slide note it floats, so the body flows above it; the shared filter
+// moves it to the top of the slide for that reason.
+#let astate-float-clearance = 0.6em
+#let astate-pinned(body) = {
+  [#metadata(body)<astate-pinned>]
+  place(bottom + left, float: true, clearance: astate-float-clearance, block(width: 100%, body))
+}
+
+// ---------------------------------------------------------------------------
+// Block and span classes (filters/layout-helpers.lua emits the calls; the
+// Reveal side is reveal-code-slides.scss).  Lengths are Reveal's CSS values
+// converted at 1px = 0.6087pt (30.67px body text = 18.67pt).
+// ---------------------------------------------------------------------------
+
+// Typst's own `raw` font, with the math font for symbols it lacks.
+#let astate-code-font = ("DejaVu Sans Mono", "New Computer Modern Math")
+#let astate-border = rgb("#bbbbbb")         // --quarto-border-color
+#let astate-hairline = 0.6pt                // 1px
+
+// True inside a `.pin-right` box: blocks that normally fill the width (code
+// blocks, `.codelike`) shrink to fit, as `width: fit-content` makes them.
+#let astate-shrink = state("astate-shrink", false)
+#let astate-fill-width() = if astate-shrink.get() { auto } else { 100% }
+
+// `.pin-right`: the block, shrunk to fit, against the right edge; its lines
+// stay left-aligned.
+#let astate-pin-right(body) = align(right, box({
+  set align(left)
+  astate-shrink.update(true)
+  body
+  astate-shrink.update(false)
+}))
+
+// `.codelike` block: a verbatim-looking box in the code font.  `size: none`
+// when the div has a size class of its own, which replaces the 0.8em.
+#let astate-codelike(size: 0.8em, body) = context block(
+  width: astate-fill-width(),
+  inset: 3pt,
+  radius: 0.2em,
+  stroke: astate-hairline + astate-border,
+  fill: white,
+  {
+    set text(font: astate-code-font)
+    set text(size: size) if size != none
+    // 1.33em line pitch: DejaVu's cap height is 0.73em.
+    set par(leading: 0.6em, spacing: 0.6em, justify: false)
+    body
+  },
+)
+
+// `.codelike` span: inline code that still parses markup; unbreakable, like
+// Reveal's `inline-block`.
+#let astate-codelike-inline(body) = box(inset: (x: 0.2em), text(
+  font: astate-code-font, size: 0.8em, fill: astate-code-inline, body))
+
+// `.refbox`: small grey box set off from what precedes it (`tight`: not).
+#let astate-refbox(tight: false, body) = block(
+  width: 100%,
+  above: if tight { auto } else { 1.6em },
+  inset: 0.17em * 0.717,
+  radius: 0.33em * 0.717,
+  fill: rgb("#eeeeee"),
+  text(size: 0.717em, body),
+)
+
+// `.rounded-box`: a thin rounded outline.  On a span the outline is drawn
+// around the text's full height without moving the line, as CSS draws an
+// inline border.
+#let astate-rounded-box-inline(body) = box(
+  inset: (x: 0.2em),
+  outset: (top: 0.36em, bottom: 0.3em),
+  radius: 0.2em,
+  stroke: astate-hairline + astate-border,
+  body,
+)
+#let astate-rounded-box(body) = block(
+  width: 100%,
+  inset: (x: 0pt, y: 0.4em),
+  radius: 0.2em,
+  stroke: astate-hairline + astate-border,
+  body,
+)
+
+// `.indent-N`: 0.33in steps (31.7px).
+#let astate-indent(n, body) = pad(left: n * 19.3pt, body)
+
+// `.hypothetical`: lightly shaded "what if" box, with an optional title strip.
+#let astate-hypothetical-color = rgb(95, 112, 143)
+#let astate-hypothetical(heading: none, body) = block(
+  width: 100%,
+  above: 0.9em,
+  below: 0.9em,
+  radius: 0.25em,
+  clip: true,
+  fill: astate-hypothetical-color.transparentize(96%),
+  {
+    if heading != none {
+      block(
+        width: 100%,
+        spacing: 0pt,
+        // Typst's line box runs from cap height to baseline, CSS's from
+        // ascender to descender: the extra inset makes up the difference.
+        inset: (x: 0.35em, top: 0.28em, bottom: 0.23em),
+        fill: astate-hypothetical-color.transparentize(90%),
+        stroke: (bottom: (paint: astate-hypothetical-color.transparentize(75%),
+          thickness: astate-hairline, dash: "dotted")),
+        text(size: 0.65em, weight: "semibold", tracking: 0.03em,
+          fill: rgb("#4f5d76"), heading),
+      )
+    }
+    block(width: 100%, spacing: 0pt,
+      inset: (x: 0.35em, top: if heading != none { 0.52em } else { 0.25em }, bottom: 0.25em),
+      body)
+  },
+)
+
+// Fit a slide's body on its page.
+//
+// Reveal never breaks a slide: a body a line too long runs to the slide's
+// bottom edge, under its notes if need be.  The PDF keeps notes and pinned
+// blocks clear of the body instead, so a slide that fits in Reveal can come
+// up a line short here and spill onto a page of its own.  When the body is
+// taller than the space left above the page's floats, it is scaled down to
+// fit -- reflowed at the wider measure, so it shrinks no more than it must --
+// by at most `astate-fit-min`.  A body too tall even for that is left alone
+// and spills, as before.
+#let astate-fit-min = 0.75
+#let astate-fit(body) = context {
+  let pg = here().page()
+  let w = page.width - 2 * astate-margin-x
+  let on-page = e => e.location().page() == pg
+  let gap = astate-float-clearance.to-absolute()
+  let floats = 0pt
+  if query(footnote.entry).filter(on-page).len() == 0 {
+    for n in query(<slide-note>).filter(on-page) {
+      floats += measure(slide-note-block(n.value), width: w).height + gap
+    }
+  }
+  for n in query(<astate-pinned>).filter(on-page) {
+    floats += measure(block(width: 100%, n.value), width: w).height + gap
+  }
+  let avail = page.height - astate-margin-bottom - here().position().y - floats
+  let h = measure(body, width: w).height
+  let f = if h > 0pt { avail / h } else { 1 }
+  if f >= 1 or f < astate-fit-min {
+    body
+  } else {
+    scale(f * 100%, origin: top + left, reflow: true, block(width: w / f, body))
+  }
+}
+
 // The scarlet title bar: title on the left, `N / M` on the right.  Drawn with
 // `place` so it does not occupy flow space, and over-wide with negative offsets
 // so it bleeds to all three edges.
@@ -101,18 +273,18 @@
 // dividers use that: in Reveal the banner is the page's top border and is
 // always present, so a divider there shows an empty bar rather than no bar.
 #let slide-bar(body, black-strip: false) = {
-  // Reset to body base (20.5pt) so `em` offsets and bar metrics are
-  // identical across `#` dividers, `##` slides, and `---` continuations.
-  set text(size: 20.5pt, fill: white, weight: "bold")
+  // Reset to body base so bar metrics are identical across `#` dividers,
+  // `##` slides, and `---` continuations.
+  set text(size: astate-body-size, fill: white, weight: "bold")
   place(
     top + left,
     dx: -astate-margin-x,
-    dy: -2.0em,
+    dy: -astate-margin-top,
     block(
       width: 100% + 2 * astate-margin-x,
-      height: 20pt,
+      height: astate-bar-height,
       fill: astate-red,
-      inset: (x: astate-margin-x),
+      inset: (x: astate-bar-inset),
       {
         show math.equation: set text(fill: white, size: 1em)
         grid(
@@ -135,11 +307,10 @@
     place(
       top + left,
       dx: -astate-margin-x,
-      dy: -2.0em,
+      dy: -astate-margin-top,
       rect(width: 100% + 2 * astate-margin-x, height: 4.7pt, fill: astate-black, stroke: none),
     )
   }
-  v(0.2em)
 }
 
 // A new slide with no heading of its own (`---`), inheriting the current title.
@@ -147,6 +318,9 @@
   pagebreak(weak: true)
   context slide-bar(slide-title.get())
 }
+
+// The deck's `code-scale` option (1 = the theme's own code-block size).
+#let astate-code-scale = state("astate-code-scale", 1)
 
 // True while a code block is being laid out.  Code blocks are built from
 // inline `raw` tokens, so a rule meant for inline code has to skip them.
@@ -207,7 +381,9 @@
   let highlighted = astate-hl-lines.get()
   let blocks = []
   let lnum = start - 1
-  let bgcolor = rgb("#f1f3f5")
+  // Reveal: white, 1px #bbb border, 6px x 9px padding, 25.3px text on a
+  // 31.6px line pitch (15.4pt on 19.25pt here).
+  let bgcolor = white
   let gutter = if start + sourcelines.len() > 999 { 30pt } else { 24pt }
   for ln in sourcelines {
     lnum = lnum + 1
@@ -232,12 +408,47 @@
     }
   }
   astate-in-code-block.update(true)
-  block(fill: bgcolor, width: 100%, inset: 8pt, radius: 2pt, blocks)
+  context block(fill: bgcolor, width: astate-fill-width(), inset: (x: 5.5pt, y: 4pt), radius: 0pt,
+    stroke: 0.6pt + rgb("#bbbbbb"), context {
+      // 0.6287em of the raw text size is Reveal's code-block text at
+      // `code-scale: 1`; the deck's `code-scale` multiplies it, as the CSS
+      // the shared filter emits does in Reveal.
+      set text(size: 0.6287em * astate-code-scale.get())
+      set par(leading: 0.45em)
+      blocks
+    })
   astate-in-code-block.update(false)
 }
 
-// Callout box function (matches Quarto's built-in Typst callout signature)
-// Styled for A-State CS presentations
+// Reveal's `r-stretch`, which Quarto puts on a slide's single top-level image:
+// the image grows or shrinks to fit the slide's leftover height (and its
+// width), ignoring any `width` given, and whatever follows it on the slide
+// comes straight after it.
+//
+// The shared filter wraps the image and everything after it on the slide in
+// this function, and labels the image <astate-stretch-img>.  The block takes
+// the slide's remaining height; inside it, the rest of the content is
+// measured without the image, and the image is scaled to what is left.
+#let astate-stretch(body) = block(width: 100%, height: 1fr, spacing: 0pt, layout(size => {
+  let rest = measure(block(width: size.width, {
+    show <astate-stretch-img>: none
+    body
+  })).height
+  // The image's own paragraph adds a paragraph gap above and below it.
+  let avail = size.height - rest - 2 * par.spacing.to-absolute()
+  show <astate-stretch-img>: it => {
+    let nat = measure(it)
+    if nat.width == 0pt or nat.height == 0pt { return it }
+    let s = calc.max(0.05, calc.min(size.width / nat.width, avail / nat.height))
+    scale(s * 100%, reflow: true, it)
+  }
+  body
+}))
+
+// Callout box (matches Quarto's built-in Typst callout signature), drawn the
+// way Reveal draws Quarto's callouts: 0.8em text, a 1px grey outline with a
+// 4px coloured left edge, a pale tinted title row with dark semibold text and
+// the coloured icon, and an untinted body.
 #let callout(
   body: [],
   title: "Callout",
@@ -249,33 +460,48 @@
   block(
     breakable: false,
     width: 100%,
-    fill: background_color,
-    stroke: (left: 3pt + icon_color),
+    above: 9.7pt,
+    below: 9.7pt,
+    stroke: (left: 2.7pt + icon_color, rest: 0.6pt + rgb("#bbbbbb")),
+    radius: 2.7pt,
+    clip: true,
     inset: 0pt,
-    radius: 3pt,
     {
-      // Header
+      set text(size: 0.8em)
       block(
         width: 100%,
-        inset: (x: 0.8em, y: 0.5em),
-        [
-          #text(fill: icon_color, weight: "bold")[
-            #if icon != none [#icon ]
-            #title
-          ]
-        ]
+        spacing: 0pt,
+        fill: color.mix((background_color, 50%), (white, 50%)),
+        inset: (x: 0.5em, y: 0.75em),
+        {
+          if icon != none { text(fill: icon_color, icon); h(0.4em) }
+          text(weight: "semibold", title)
+        },
       )
-      // Body
       if body != [] {
         block(
           width: 100%,
+          spacing: 0pt,
           fill: body_background_color,
-          inset: (x: 0.8em, y: 0.6em),
-          body
+          inset: (x: 0.5em, top: 0.7em, bottom: 0.45em),
+          body,
         )
       }
     }
   )
+}
+
+// Footer text: the document's `footer` if it sets one (as Reveal shows it),
+// else "course • deck title".
+#let astate-footer-text(footer, course, decktitle, title) = {
+  if footer != none { return footer }
+  if course != none {
+    course
+    h(0.25em)
+    sym.bullet
+    h(0.25em)
+  }
+  if decktitle != none { decktitle } else if title != none { title }
 }
 
 #let template(
@@ -287,29 +513,33 @@
   date: none,
   course: none,
   decktitle: none,
+  footer: none,
+  code-scale: 1,
   body,
 ) = {
+  astate-code-scale.update(code-scale)
   // Base page setup (3:2 aspect matching RevealJS 1050 x 700)
   set page(
     width: 250.5mm,
     height: 167mm,
     fill: astate-white,
     background: astate-inverse-background,
-    margin: (top: 2.0em, bottom: 3em, x: astate-margin-x),
+    margin: (top: astate-margin-top, bottom: astate-margin-bottom, x: astate-margin-x),
     numbering: none,  // Disable default page numbering
     header: context { slide-note-fn-counter.update(0) },
   )
 
-  // Body size is set so text occupies the same fraction of the slide as it does
-  // in Reveal: 23pt in Reveal's 700px-tall coordinate space is 4.4% of slide
-  // height, and 17.5pt on a 167mm page was only 3.7% -- the PDF read noticeably
-  // smaller than the deck being authored.
+  // Body size matches the text as Reveal shows it on screen (see the geometry
+  // notes at the top of this file): Reveal's 30.67px body at its 0.9 slide
+  // scale is 3.94% of the window height, which is 18.67pt on this page.
   //
   // Source Sans Pro is bundled with the extension (via `font-paths: [fonts]`)
   // to match Reveal's theme typeface with zero system-font warnings.
   set text(
-    font: "Source Sans Pro",
-    size: 20.5pt,
+    // Typst only falls back to fonts named here; the math font carries the
+    // symbols the text fonts lack (e.g. the joins ⋈ ⟕ ⟖ ⟗).
+    font: ("Source Sans Pro", "New Computer Modern Math"),
+    size: astate-body-size,
     fill: astate-black,
   )
 
@@ -339,10 +569,8 @@
         let loc = here()
         let notes = query(<slide-note>).filter(e => e.location().page() == loc.page())
         if notes.len() > 0 {
-          block(width: 100%, above: 0.3em, below: 0.2em, {
-            line(length: 30%, stroke: 0.5pt + luma(150))
-            pad(left: 0.585em, text(size: 0.65em, notes.last().value))
-          })
+          block(above: 0.3em, below: 0.4em, slide-note-block(notes.last().value))
+          block(above: 0.3em, line(length: 30%, stroke: 0.5pt + luma(150)))
         } else {
           block(above: 0.3em, line(length: 30%, stroke: 0.5pt + luma(150)))
         }
@@ -355,23 +583,68 @@
 
   // Paragraph settings.  Ragged right, matching Reveal, which does not justify:
   // justified text on a slide opens rivers in the short measure.
+  //
+  // Spacing follows Reveal's measured layout: lines 36px apart (24.3pt),
+  // paragraphs 43px (29.2pt), list items 48px (32.5pt).  Typst measures
+  // spacing from one baseline to the next line's cap height, so each value is
+  // the pitch less one cap height (0.66em).
   set par(
     leading: 0.65em,
+    spacing: 0.9em,
     justify: false,
   )
+
+  // Code: Reveal's inline code is 0.875em; Typst draws raw text at 0.8em of
+  // its surroundings, so scale it by 0.875 / 0.8.  Code blocks are built from
+  // the same inline tokens and are scaled back down in Skylighting.
+  show raw: set text(size: 1.09375em, font: astate-code-font)
+  // Inline code is one colour in Reveal; Pandoc's highlighting would tint it
+  // token by token.  Code blocks keep their highlighting.
+  show raw.where(block: false): it => context {
+    if astate-in-code-block.get() { it } else { text(fill: astate-code-inline, it) }
+  }
+
+  // Reveal has no "Bibliography" heading: the references go on the slide the
+  // author titled for them.
+  set bibliography(title: none)
+
+  // Tables, as Reveal's theme draws them: body-size text, a rule under every
+  // row and none between columns, a bold header, cells padded 6px x 15px.
+  // Ascender/descender edges give each row the height of a CSS line box.
+  set table(
+    stroke: (x, y) => (bottom: 0.6pt + rgb("#222222")),
+    inset: (x: 0.5em, y: 0.35em),
+  )
+  show table: set text(top-edge: "ascender", bottom-edge: "descender")
+  show table: set par(leading: 0.05em)
+  show table.cell.where(y: 0): set text(weight: "bold")
 
   // List styling with custom bullets
   // Levels 4+ will use the same marker as level 3
   set list(
     marker: (astate-bullet-1, astate-bullet-2, astate-bullet-3, astate-bullet-3, astate-bullet-3),
-    indent: 1em,
-    body-indent: 0.75em,
+    // Reveal: marker 10.2pt in from the margin, text 18.3pt in.
+    indent: 10.2pt,
+    body-indent: 3.7pt,
+    spacing: 1.08em,
   )
 
   set enum(
     numbering: "1.",
-    indent: 1em,
+    indent: 10.2pt,
+    body-indent: 0.4em,
+    spacing: 1.08em,
   )
+
+  // Space around a list as a whole, as Reveal's `ul` margins give it.
+  show list: set block(above: 1.08em, below: 1.15em)
+  show enum: set block(above: 1.08em, below: 1.15em)
+
+  // Reveal steps each nested level 24.3pt in; the first level's indent above
+  // only reaches 18.3pt for a nested list, so nested lists get more.  A `set`
+  // inside the show rule styles the lists nested in this one, not this one.
+  show list: it => { set list(indent: 16.2pt); it }
+  show enum: it => { set enum(indent: 16.2pt); it }
 
   // Regular emphasis (italic) - just make it italic, no color
   show emph: it => text(style: "italic")[#it.body]
@@ -436,12 +709,18 @@
 
     // Title block, mirroring partials/title-slide.html: title, subtitle,
     // textbook, authors, institute.
-    v(3cm)
+    // Positions and sizes as Reveal shows its title slide: a 2.5em title in
+    // the theme's text colour with its first line's cap height at 153pt,
+    // then subtitle and authors at body size.
+    v(153pt)
     align(center, {
-      text(size: 2.5em, weight: "bold", fill: astate-red, title)
+      block(spacing: 0pt, {
+        set par(leading: 0.42em)
+        text(size: 2.5em, weight: "semibold", fill: rgb("#222222"), title)
+      })
       if subtitle != none {
-        v(0.4em)
-        text(size: 1.2em, fill: astate-black, subtitle)
+        v(28.4pt, weak: true)
+        block(spacing: 0pt, text(size: 1em, fill: astate-black, subtitle))
       }
       if textbook != none {
         v(0.6em)
@@ -452,9 +731,9 @@
         text(size: 0.75em, fill: astate-muted, [📚 #textbook])
       }
       if authors.len() > 0 {
-        v(0.9em)
+        v(36pt, weak: true)
         for a in authors {
-          text(size: 0.9em, fill: astate-black, a.name)
+          text(size: 1em, fill: astate-black, a.name)
           linebreak()
         }
       }
@@ -471,15 +750,11 @@
     v(1fr)
 
     // Footer, matching the content slides and Reveal's title slide.
-    place(bottom + left, pad(left: astate-margin-x, bottom: 0.8em, text(size: 9pt, fill: astate-gray, {
-      if course != none {
-        course
-        h(0.25em)
-        sym.bullet
-        h(0.25em)
-      }
-      if decktitle != none { decktitle } else if title != none { title }
-    })))
+    place(top + left, dx: astate-margin-x, dy: 460pt,
+      text(size: 9pt, fill: astate-gray, top-edge: "cap-height",
+        astate-footer-text(footer, course, decktitle, title)))
+    // Reveal's progress bar is there too, empty.
+    place(bottom + left, rect(width: 100%, height: 3.4pt, fill: astate-gray, stroke: none))
 
     pagebreak()
 
@@ -489,54 +764,35 @@
       height: 167mm,
       fill: astate-white,
       background: astate-inverse-background,
-      margin: (top: 2.0em, bottom: 3em, x: astate-margin-x),
+      margin: (top: astate-margin-top, bottom: astate-margin-bottom, x: astate-margin-x),
       numbering: none,
       header: context { slide-note-fn-counter.update(0) },
     )
   }
 
-  // Custom footer on every page (except title)
-  set page(footer: context {
+  // Footer and progress bar on every page but the title.  Drawn in the
+  // foreground at fixed positions rather than in the page footer, whose
+  // placement depends on the bottom margin: the body runs down to where
+  // Reveal's does, so the margin is too small to hold them.  Reveal puts the
+  // footer text at y 678..692 and the progress bar at 695..700 (of 700).
+  set page(footer: none, foreground: context {
     let page-num = counter(page).get().first()
     let total-pages = counter(page).final().first()
 
-    // Only show footer on content slides (page > 1)
+    // Only on content slides (page > 1)
     if page-num > 1 {
       let progress = (page-num - 2) / calc.max(1, total-pages - 2)
 
-      // Container for footer elements
-      block(width: 100%, height: 2em, {
-        // Left-aligned title
-        place(
-          left + top,
-          dy: 0.35em,
-          text(size: 9pt, fill: astate-gray, {
-            if course != none {
-              course
-              h(0.25em)
-              sym.bullet
-              h(0.25em)
-            }
-            if decktitle != none {
-              decktitle
-            } else if title != none {
-              title
-            }
-          })
-        )
+      place(
+        top + left,
+        dx: astate-margin-x,
+        dy: 460pt,
+        text(size: 9pt, fill: astate-gray, top-edge: "cap-height", astate-footer-text(footer, course, decktitle, title)),
+      )
 
-        // Progress bar at the very bottom
-        place(
-          left + bottom,
-          dx: -astate-margin-x,
-          dy: -1em,
-          {
-            // Gray background bar
-            rect(width: 100% + 2 * astate-margin-x, height: 4pt, fill: astate-gray, stroke: none)
-            // Red progress overlay
-            place(left + top, rect(width: (100% + 2 * astate-margin-x) * progress, height: 4pt, fill: astate-red, stroke: none))
-          }
-        )
+      place(left + bottom, {
+        rect(width: 100%, height: 3.4pt, fill: astate-gray, stroke: none)
+        place(left + top, rect(width: 100% * progress, height: 3.4pt, fill: astate-red, stroke: none))
       })
     }
   })

@@ -255,6 +255,30 @@ end
 -- Block handling
 --------------------------------------------------------------------------
 
+-- True for a fragment that has disappeared by the slide's last step.
+local function gone_classes(classes)
+  return has(classes, 'fragment')
+    and (has(classes, 'fade-out') or has(classes, 'fade-in-then-out'))
+end
+
+local function hidden_at_end(block)
+  if block.t == 'Div' then
+    return gone_classes(block.classes)
+  end
+  if (block.t == 'Para' or block.t == 'Plain') then
+    local shown = false
+    for _, inline in ipairs(block.content) do
+      if inline.t == 'Image' or inline.t == 'Span' then
+        if not gone_classes(inline.classes) then shown = true end
+      elseif inline.t ~= 'Space' and inline.t ~= 'SoftBreak' then
+        shown = true
+      end
+    end
+    return not shown
+  end
+  return false
+end
+
 local function Div(elem)
   local classes = normalise(elem.classes)
   elem.classes = classes
@@ -310,6 +334,40 @@ local function Div(elem)
 
   if not is_typst then
     return elem
+  end
+
+  -- The stretched image and the rest of its slide (see LayoutSlides).
+  if has(classes, 'astate-stretch') then
+    return wrap_blocks('#astate-stretch[', elem.content)
+  end
+  if has(classes, 'astate-fit') then
+    return wrap_blocks('#astate-fit[', elem.content)
+  end
+  if has(classes, 'astate-pinned') then
+    return wrap_blocks('#astate-pinned[', elem.content)
+  end
+
+  -- `.r-stack` piles its children on one spot and fragments swap them, so a
+  -- PDF laying them out one after another overflowed the slide.  Show the
+  -- final state, as fragments do elsewhere: the layers still visible after
+  -- the last step, overlaid.
+  if has(classes, 'r-stack') then
+    local layers = pandoc.List()
+    for _, child in ipairs(elem.content) do
+      if not hidden_at_end(child) then
+        layers:insert(child)
+      end
+    end
+    if #layers == 0 then
+      return {}
+    end
+    local out = pandoc.List({ pandoc.RawBlock('typst', '#block(width: 100%)[') })
+    out:insert(layers[1])
+    for i = 2, #layers do
+      out:extend(wrap_blocks('#place(top + center)[', { layers[i] }))
+    end
+    out:insert(pandoc.RawBlock('typst', ']'))
+    return out
   end
 
   -- A tinted semantic block, optionally also carrying text properties.
@@ -416,9 +474,27 @@ end
 
 -- `. . .` is Reveal's pause marker.  Pandoc reads it as a paragraph of three
 -- dots, which would otherwise print literally in the PDF.
+--
+-- A paragraph holding only `\` (a hard line break) is the decks' blank-line
+-- spacer.  In Reveal it is an empty line, one full line box high; Typst lays
+-- an empty line out at roughly a cap height, so the gap came out ~13pt short.
+-- Emit a block one line pitch tall (minus the cap height a text line counts).
 local function Para(elem)
-  if is_typst and pandoc.utils.stringify(elem.content) == '. . .' then
+  if not is_typst then
+    return nil
+  end
+  if pandoc.utils.stringify(elem.content) == '. . .' then
     return {}
+  end
+  local only_breaks = #elem.content > 0
+  for _, inline in ipairs(elem.content) do
+    if inline.t ~= 'LineBreak' and inline.t ~= 'SoftBreak' and inline.t ~= 'Space' then
+      only_breaks = false
+      break
+    end
+  end
+  if only_breaks then
+    return pandoc.RawBlock('typst', '#block(height: 1.36em)[]')
   end
   return nil
 end
@@ -585,8 +661,172 @@ local function Pandoc(doc)
   return doc
 end
 
+--------------------------------------------------------------------------
+-- Per-slide layout for Typst (runs as a first pass, before any div is
+-- turned into raw Typst)
+--------------------------------------------------------------------------
+
+local function starts_any_slide(block)
+  return (block.t == 'Header' and block.level <= 2)
+    or block.t == 'HorizontalRule'
+end
+
+-- Blocks that float at the bottom of the slide: notes, and blocks a deck
+-- pins there (the class `astate-pinned` is the hook for that).
+local function is_float(block)
+  return block.t == 'Div' and (has(normalise(block.classes), 'footnotes')
+    or has(block.classes, 'astate-pinned'))
+end
+
+-- The image, if `block` is a paragraph holding nothing but one image, or a
+-- figure holding nothing but such a paragraph (Quarto's `div.quarto-figure`
+-- in Reveal, which it stretches too, caption and all).
+local function lone_image(block)
+  if (block.t == 'Para' or block.t == 'Plain') and #block.content == 1
+      and block.content[1].t == 'Image' then
+    return block.content[1]
+  end
+  if block.t == 'Figure' and #block.content == 1 then
+    return lone_image(block.content[1])
+  end
+  return nil
+end
+
+-- Quarto's applyStretch (src/format/reveal/format-reveal.ts) gives a slide's
+-- image Reveal's `r-stretch` when the slide has exactly one image, the slide
+-- and image are not `.nostretch`, the image has no height, is not
+-- `.absolute`, is not inside a column/fragment/layout panel, the slide has no
+-- footnote aside, and the image is alone in a top-level paragraph or figure.
+-- The same rules here; only those top-level cases are handled, which also
+-- rules out the column/fragment/panel ancestors.
+local function stretch_image(header, body)
+  if header and has(header.classes or {}, 'nostretch') then
+    return nil
+  end
+  local images, notes = 0, false
+  pandoc.Blocks(body):walk({
+    Image = function() images = images + 1 end,
+    Note = function() notes = true end,
+  })
+  if images ~= 1 or notes then
+    return nil
+  end
+  for i, block in ipairs(body) do
+    local img = lone_image(block)
+    if img then
+      if has(img.classes, 'nostretch') or has(img.classes, 'absolute')
+          or img.attributes['height'] then
+        return nil
+      end
+      return i
+    end
+  end
+  return nil
+end
+
+local function layout_slide(header, body, auto_stretch)
+  -- Floats first: a float only reserves room below content that follows it.
+  local notes, rest = pandoc.List(), pandoc.List()
+  for _, block in ipairs(body) do
+    if is_float(block) then notes:insert(block) else rest:insert(block) end
+  end
+
+  local at = auto_stretch and stretch_image(header, rest) or nil
+  if at then
+    local img = lone_image(rest[at])
+    img.classes:insert('astate-stretch-img')
+    local before, tail = pandoc.List(), pandoc.List()
+    for i, block in ipairs(rest) do
+      if i < at then before:insert(block) else tail:insert(block) end
+    end
+    before:insert(pandoc.Div(tail, pandoc.Attr('', { 'astate-stretch' })))
+    rest = before
+  elseif #rest > 0 and (header == nil or header.level == 2) then
+    -- A stretched slide fits by construction; a `#` divider is laid out by
+    -- its heading rule.  Anything else may need shrinking to fit.
+    rest = pandoc.List({ pandoc.Div(rest, pandoc.Attr('', { 'astate-fit' })) })
+  end
+
+  -- Text classes on the slide's heading (`## Title {.small-70}`) style the
+  -- whole slide in Reveal, where they land on the slide's <section>.
+  local args = header and text_args(normalise(header.classes)) or {}
+  if #args > 0 then
+    local open = '#text(' .. table.concat(args, ', ') .. ')['
+    rest = wrap_blocks(open, rest)
+    local styled_notes = pandoc.List()
+    for _, n in ipairs(notes) do styled_notes:extend(wrap_blocks(open, { n })) end
+    notes = styled_notes
+  end
+
+  local out = pandoc.List()
+  out:extend(notes)
+  out:extend(rest)
+  return out
+end
+
+local function LayoutSlides(doc)
+  if not is_typst then
+    return nil
+  end
+  local auto_stretch = doc.meta['auto-stretch'] ~= false
+  local out, header, body, started = pandoc.List(), nil, pandoc.List(), false
+  local function flush()
+    if started then
+      out:extend(layout_slide(header, body, auto_stretch))
+    else
+      out:extend(body)  -- before the first slide: title-slide material
+    end
+    body = pandoc.List()
+  end
+  for _, block in ipairs(doc.blocks) do
+    if starts_any_slide(block) then
+      flush()
+      started = true
+      out:insert(block)
+      header = block.t == 'Header' and block or nil
+    else
+      body:insert(block)
+    end
+  end
+  flush()
+  doc.blocks = out
+  return doc
+end
+
+-- Reveal (citeproc with the IEEE style) prints an in-text `@key` as "[1]";
+-- Typst's prose form spells out the authors.  Use the plain form to match.
+local function Cite(elem)
+  if not is_typst then
+    return nil
+  end
+  for _, c in ipairs(elem.citations) do
+    if c.mode == 'AuthorInText' then
+      c.mode = 'NormalCitation'
+    end
+  end
+  return elem
+end
+
+-- `code-scale: N` in the deck's metadata enlarges code blocks by N (the
+-- Typst template reads the same option).
+local function CodeScale(meta)
+  if is_typst or meta['code-scale'] == nil then
+    return nil
+  end
+  local scale = tonumber(pandoc.utils.stringify(meta['code-scale']))
+  if scale and scale ~= 1 then
+    quarto.doc.include_text('in-header', string.format(
+      '<style>.reveal div.sourceCode code.sourceCode > * { font-size: %gem; }</style>',
+      scale))
+  end
+  return nil
+end
+
 return {
+  { Meta = CodeScale },
+  { Pandoc = LayoutSlides },
   {
+    Cite = Cite,
     Pandoc = Pandoc,
     Header = Header,
     CodeBlock = CodeBlock,

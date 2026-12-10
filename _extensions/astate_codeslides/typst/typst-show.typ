@@ -31,6 +31,12 @@ $endif$
 $if(course)$
   course: [$course$],
 $endif$
+$if(footer)$
+  footer: [$footer$],
+$endif$
+$if(code-scale)$
+  code-scale: $code-scale$,
+$endif$
 $if(decktitle)$
   decktitle: [$decktitle$],
 $endif$

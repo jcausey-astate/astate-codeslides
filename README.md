@@ -125,12 +125,19 @@ of normal; `.large-5`…`.large-90` set it that percentage *above* normal.
 - In `bash` blocks, leading `$`/`>` prompts are excluded from selection so
   copying gets just the command, and the copy button is hidden.
 - Code blocks are capped at `66vh` and scroll internally.
+- `code-scale: 1.5` (deck or project metadata) makes code blocks 1.5× the
+  theme's size in both formats.
+- `.codelike` — a block that looks like plain code but still parses markdown
+  (write its lines as a line block, `| ...`); on a span, an inline-code look.
 
 ### Blocks
 
 `.example` `.example-good` `.example-bad` `.brightquote` — tinted blocks.
 `.aside` — a filled supplementary box. `.aside-small` — a small muted note at
 the bottom of the slide. `.footnotes` — an unnumbered note at the bottom.
+`.refbox` — a small grey box for forward references (`.tight`: no extra space
+above). `.rounded-box` — a thin rounded outline. `.hypothetical` — a shaded
+"what if" box; an opening `###` heading becomes its title strip.
 `.inverse` — dark slide; put it on the slide's heading
 (`## Title {.inverse}`). `.nolines` — a table with no rules at all.
 
@@ -152,14 +159,28 @@ Alignment: `.left`, `.center` (default), `.right`.
 
 ### Layout
 
-`.columns` with `.column width="N%"`, `.pull-left` / `.pull-right`,
+`.columns` with `.column width="N%"` (a column without a width is sized to
+its content), `.pull-left` / `.pull-right`,
 `.left-column` / `.right-column` / `.left-column-grey`, and
 `.vertical-center` / `.middle`.
+
+`.center` centres a block or span. `.left-bar-<color>` draws a colour bar down
+the left edge. `.space-above-<N>` / `.space-below-<N>` set the space around a
+block (`05` = 0.5em, `075`, `1`, `15`, `175`, `2`–`10`). `.pin-bottom` pins a
+block (e.g. a "SQLite3" note) to the bottom of the slide. `.pin-right` pushes a block
+(shrunk to fit) against the right edge; on a `.column`, each block in it.
+`.indent` / `.indent-N` indent a block in 0.33in steps. `.nowrap` keeps a span
+on one line.
+
+The PDF lays each slide out as Reveal shows it; a slide body slightly too tall
+for its page (Reveal would run it to the slide's edge, under its notes) is
+shrunk a little to fit rather than spilling onto a page of its own.
 
 ### Notes and footnotes
 
 Footnotes are shrunk and pinned to the bottom of the slide. Unnumbered
-footnotes are supported via a `.footnotes` div or span.
+footnotes are supported via a `.footnotes` div or span. In the PDF a note
+reserves its own space, so the slide body never runs underneath it.
 
 ## Reveal-only features
 

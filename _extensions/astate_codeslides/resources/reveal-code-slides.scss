@@ -8,6 +8,67 @@ $text-muted: #5a5a5a;
 $grey: #6B6E6C;
 $astate-gray: #6B6E6C;
 
+// Inline code colour (Quarto's default), also used by inline `.codelike`.
+$inline-code-color: #4758AB !default;
+
+// One step of `.indent-N`.
+$indent-width: 0.33in !default;
+
+// `.hypothetical` box.
+$hypothetical-color: #5f708f !default;  // muted slate blue
+$hypothetical-pad-y: 0.25em !default;
+$hypothetical-pad-x: 0.35em !default;
+$hypothetical-heading-size: 0.65 !default;
+$hypothetical-heading-scale: 1.4286 !default;  // 1 / $hypothetical-heading-size
+
+// Layout helpers (see "Layout helpers" below).  `!default`, so a deck's own
+// theme file can change them.
+//
+// Gap `.pin-bottom` leaves below itself.  `.footnotes` and citation
+// footnotes sit at `bottom: 1em` (9pt text) with a 2em box, so they reach
+// ~27pt up from the slide's bottom edge; this clears that.
+$pin-bottom-clearance: 30pt !default;
+// When the slide has numbered (`^[...]`) footnotes: Quarto positions their
+// `<aside>` at `bottom: 20px` plus a `.6em` margin (~26pt), and the list sits
+// `1em` above that with a ~15pt box and rule line, so they reach ~48pt up.
+$pin-bottom-clearance-numbered: 52pt !default;
+// When the slide has no footnotes of either kind.
+$pin-bottom-clearance-bare: 6pt !default;
+
+// `.left-bar-<name>` colours.  yellow is the `caution` callout bar colour
+// from quarto.org.
+$left-bar-colors: (
+  "red":    #cc092f,
+  "blue":   blue,
+  "green":  darkgreen,
+  "yellow": #f0ad4e,
+  "orange": orange,
+  "purple": purple,
+  "black":  black,
+  "gray":   #777,
+  "grey":   #777,
+) !default;
+
+// `.space-above-<name>` / `.space-below-<name>` sizes.  A class name cannot
+// contain a dot, so a leading 0 or 1 followed by more digits reads as "0.5",
+// "1.75", etc. (except "10", which is 10em).
+$space-sizes: (
+  "05":  0.5em,
+  "075": 0.75em,
+  "1":   1em,
+  "15":  1.5em,
+  "175": 1.75em,
+  "2":   2em,
+  "3":   3em,
+  "4":   4em,
+  "5":   5em,
+  "6":   6em,
+  "7":   7em,
+  "8":   8em,
+  "9":   9em,
+  "10":  10em,
+) !default;
+
 /*-- scss:rules --*/
 
 .reveal .slide blockquote {
@@ -996,6 +1057,366 @@ div.algorithm {
     }
 }
 
+
+/******************/
+/* Layout helpers */
+/******************/
+/*
+Block layout classes, per STYLE-CONTRACT.md section 7.  The Typst format
+implements the same classes in filters/astate-slide-classes.lua.
+*/
+
+/*
+`.center`: horizontally centres the contents within the element's box.
+
+  ::: {.center}
+  This whole block is centered.
+  :::
+
+  [just this bit]{.center}
+
+reveal.js also has a `.center`, but every one of its rules is written as
+`.reveal.center ...` -- the class on the reveal *root* turns on vertical
+centring of slides.  A `.center` on a div or span inside a slide never matches
+those, so the two do not collide.
+
+A span is inline, with no box of its own to centre within; `display: block`
+gives it one that fills the available width.  `.center-inline` keeps the span
+in the flow of its line and only centres any wrapped lines inside it.
+*/
+.reveal .center {
+  text-align: center;
+}
+
+.reveal div.center {
+  // Also centre any block-level child narrower than the container (a table,
+  // or an image with an explicit width), which `text-align` alone would not
+  // move.
+  margin-left: auto;
+  margin-right: auto;
+
+  > table,
+  > figure,
+  > img {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+.reveal span.center {
+  display: block;
+}
+
+.reveal span.center-inline {
+  display: inline;
+  text-align: center;
+}
+
+/*
+`.pin-bottom`: pulls a block (e.g. a "SQLite3" note) out of the flow and pins
+it to the bottom of the slide, just above any `.footnotes` / citation
+footnotes.
+
+  ::: {.callout-warning title="SQLite3" .pin-bottom}
+  ...
+  :::
+
+Works with `.fragment` and with size classes like `.small-75`.  Being
+absolutely positioned, it no longer pushes other content down, so a crowded
+slide can run underneath it (the PDF keeps the body clear of it instead).  Two
+pinned blocks on one slide would overlap; wrap them in a single `.pin-bottom`
+div instead.
+*/
+.reveal .slides section .pin-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: $pin-bottom-clearance;
+  margin: 0;
+}
+
+.reveal .slides section:not(:has(.footnotes, .aside-footnotes)) .pin-bottom {
+  bottom: $pin-bottom-clearance-bare;
+}
+
+.reveal .slides section:has(.aside-footnotes) .pin-bottom {
+  bottom: $pin-bottom-clearance-numbered;
+}
+
+/*
+`.left-bar-<color>`: a colour bar down the left side of a block or span, like
+a Quarto callout with `appearance="minimal"` but with no icon, title, or fixed
+meaning.
+
+  ::: {.left-bar-blue}
+  A block with a blue bar on its left.
+  :::
+
+  [a short phrase]{.left-bar-red}
+
+Colours: red (scarlet), blue, green, yellow, orange, purple, black, gray
+(`grey` also works); see $left-bar-colors.  Only the bar is coloured: the text
+keeps its own colour.  Combines with `.fragment`, size classes like
+`.small-85`, and `.pin-bottom`.  On a span that wraps, the bar appears once,
+at the start of the first line.
+*/
+[class*="left-bar-"] {
+  border-left: 0.2em solid transparent;
+  padding-left: 0.5em;
+}
+
+div[class*="left-bar-"] {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+
+  > :first-child { margin-top: 0; }
+  > :last-child  { margin-bottom: 0; }
+}
+
+@each $name, $color in $left-bar-colors {
+  .left-bar-#{$name} {
+    border-left-color: $color;
+  }
+}
+
+/*
+`.space-above-<N>` / `.space-below-<N>`: sets the space above or below a block
+element, replacing whatever margin it would otherwise have on that side.
+
+  ::: {.space-above-1 .space-below-05}
+  1em of space above this block, 0.5em below.
+  :::
+
+  ![](figure.png){.space-above-2}
+
+Sizes: see $space-sizes.  The `em` is relative to the element's own font size,
+so on a block that also has a size class like `.small-75` the space shrinks
+with it.  Vertical margins do nothing on an inline element, so this has no
+effect on a plain span.
+
+On a code block the class lands on the inner `<pre>`, but the border belongs
+to the `div.sourceCode` box around it, so the margin goes on that box instead
+(the space goes outside the border, not inside it); there the `em` is the
+box's font size, not the (smaller) code's.
+
+`!important` so these win over the theme's own block margins regardless of how
+specific those selectors are (e.g. `.reveal div.codelike`).
+*/
+@each $name, $size in $space-sizes {
+  .space-above-#{$name}:not(div.sourceCode > pre),
+  div.sourceCode:has(> pre.space-above-#{$name}) {
+    margin-top: $size !important;
+  }
+  .space-below-#{$name}:not(div.sourceCode > pre),
+  div.sourceCode:has(> pre.space-below-#{$name}) {
+    margin-bottom: $size !important;
+  }
+}
+
+/*
+`.pin-right`: pushes a block against the right edge of its container.  This
+moves the box itself, not the text inside it -- lines within the block stay
+left-aligned.
+
+  ::: {.pin-right}
+  This block hugs the right edge.
+  :::
+
+A div normally fills the available width, leaving nothing to push, so it is
+first shrunk to fit its content; put a width on it (e.g. `width="60%"`) to
+override that.  On a `.column` the class applies to each block in the column,
+since the column's own box is sized by the `.columns` layout.  On a code block
+the class lands on the inner `<pre>`, so the rule targets the `div.sourceCode`
+box around it.
+*/
+// The two `div.columns > div.column` selectors are spelled out in full so they
+// outrank Quarto's `.reveal .columns > .column:last-child > :not(ul, ol)`,
+// which otherwise resets the left margin of everything directly in a column.
+.reveal div.pin-right:not(.column),
+.reveal div.columns > div.column > div.pin-right,
+.reveal div.columns > div.column.pin-right > *,
+.reveal div.sourceCode:has(> pre.pin-right) {
+  width: fit-content;
+  margin-left: auto;
+  margin-right: 0;
+}
+
+// Quarto's `div.columns { display: initial }` outranks the theme's
+// `.columns { display: table }`, leaving the columns in an anonymous table that
+// shrinks to fit and stops short of the slide's right edge.  Anything pushed
+// right inside it would stop short too, so make the row span the full width.
+.reveal div.columns:has(.pin-right) {
+  display: table;
+  width: 100%;
+}
+
+/* `.indent` / `.indent-1` ... `.indent-5`: left padding in steps of $indent-width. */
+.reveal div.indent {
+  padding-left: $indent-width;
+}
+@for $i from 1 through 5 {
+  .reveal div.indent-#{$i} {
+    padding-left: $indent-width * $i;
+  }
+}
+
+/*
+`.nowrap`: keeps a span (or a block's lines) from wrapping.
+*/
+.reveal .nowrap {
+  white-space: nowrap !important;
+}
+
+/*************************/
+/* Code-like text, boxes */
+/*************************/
+
+/*
+`.codelike`: looks like a plain (unhighlighted) code block -- monospace,
+literal line breaks and indentation, bordered box -- but, being a div rather
+than a `pre`, Pandoc still parses markdown inside it, so _italics_, **bold**,
+and [spans]{.custom-class} all work.
+
+Prefix each line with `| ` (a Pandoc *line block*).  Pandoc collapses newlines
+and leading indentation in an ordinary paragraph when it parses it, so no CSS
+can bring them back; a line block keeps both while still parsing markup.  A
+blank line inside the block needs a bare `|`.
+
+  ::: {.codelike}
+  | SELECT _column_ FROM [table]{.hl}
+  |     WHERE x = 1;
+  :::
+
+Inline, where the line-block rule does not apply, it looks like inline code
+but still parses markup: [SELECT _column_]{.codelike}.
+*/
+.reveal .codelike {
+  font-family: var(--r-code-font);
+  text-transform: none;
+}
+
+// A verbatim block's size: reveal's `pre` is 0.55em and the theme's
+// `pre code:not(.sourceCode)` is 1.45em of that.  `:where` keeps this below
+// the size classes, so `{.codelike .small-70}` is 0.7em, not 0.8em.
+.reveal :where(.codelike) {
+  font-size: 0.8em;
+}
+
+.reveal div.codelike {
+  display: block;
+  text-align: left;
+  line-height: 1.33em;
+  // Deliberately not `pre`/`pre-wrap`: Pandoc emits each line of a line block
+  // as `<br />` plus a literal newline, and already encodes leading
+  // indentation as `&nbsp;`.  Keeping whitespace would turn that newline into
+  // a second break.
+  white-space: normal;
+  margin: var(--r-block-margin) 0;
+  padding: 5px;
+  border: 1px solid var(--quarto-border-color);
+  border-radius: 0.2em;
+  background-color: var(--quarto-scss-export-code-block-bg, transparent);
+  overflow: auto;
+
+  // The line block (and any stray paragraph) adds no spacing of its own on
+  // top of the literal line breaks.
+  > .line-block,
+  > p {
+    margin: 0;
+    line-height: inherit;
+  }
+}
+
+.reveal span.codelike {
+  // One unbreakable unit in its line, like inline code: if it does not fit
+  // in the space left it drops to the next line, and it only wraps inside
+  // itself when it is wider than a whole line.
+  display: inline-block;
+  padding: 0 0.2em;
+  color: $inline-code-color;
+}
+
+/*
+`.refbox`: a small grey box for forward references and asides, set off from
+what comes before it.  Add `.tight` to drop the space above it.
+*/
+.reveal div.refbox {
+  margin-top: 1.33em;
+  padding: 0.17em;
+  font-size: 0.717em;
+  background-color: #eee;
+  border-radius: 0.33em;
+
+  &.tight {
+    margin-top: 0;
+  }
+}
+
+/*
+`.rounded-box`: a thin rounded outline around a span or block.
+*/
+.reveal .rounded-box {
+  border: 1px solid var(--quarto-border-color);
+  border-radius: 0.2em;
+}
+.reveal span.rounded-box {
+  padding: 0.033em 0.2em;
+}
+.reveal div.rounded-box {
+  overflow: auto;
+}
+
+/*
+`.hypothetical`: a lightly shaded box marking its content as hypothetical (a
+"what if" rather than how things actually work).  An optional heading at the
+top becomes a slightly darker title strip:
+
+  ::: {.hypothetical}
+  ### Hypothetical
+
+  If Sally could see Joe's uncommitted changes...
+  :::
+
+`[Hypothetical]{.heading}` alone in the first paragraph works too.  (The
+shared filter turns a heading here into a `.heading` div; a real heading
+inside a div would otherwise start a new slide.)  Combines with `.fragment`
+and size classes like `.small-85`.
+*/
+.reveal div.hypothetical {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+  padding: $hypothetical-pad-y $hypothetical-pad-x;
+  border-radius: 0.25em;
+  background-color: rgba($hypothetical-color, 0.04);
+  // Clips the title strip's background to the rounded corners.
+  overflow: hidden;
+
+  > :first-child { margin-top: 0; }
+  > :last-child  { margin-bottom: 0; }
+
+  // The span form sits alone in its own paragraph; drop that paragraph's
+  // margins so the strip spacing matches the div form.
+  > p:has(> .heading:only-child) {
+    margin: 0;
+  }
+
+  // Pulled out over the box's padding so the strip spans the full width and
+  // sits flush against the top.  Its `em`s are its own smaller font size, so
+  // the box's padding is scaled up to match.
+  .heading {
+    $scale: $hypothetical-heading-scale;
+    display: block;
+    margin: (-$hypothetical-pad-y * $scale) (-$hypothetical-pad-x * $scale)
+            ($hypothetical-pad-y * $scale);
+    padding: 0.08em ($hypothetical-pad-x * $scale);
+    border-bottom: 1px dotted rgba($hypothetical-color, 0.25);
+    background-color: rgba($hypothetical-color, 0.10);
+    color: darken($hypothetical-color, 8%);
+    font-size: $hypothetical-heading-size * 1em;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+}
 
 /************/
 /* Printing */
