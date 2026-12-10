@@ -219,7 +219,15 @@ included; an item not yet shown hides its bullet or number too. Each `. . .`
 pause at the top level of a slide starts a new step. `.r-stack` layers
 appear in turn, overlaid. Set `incremental` at the top level or under the
 Typst format: if it is set only under the revealjs format, the PDF never
-sees it. Stepped `code-line-numbers` are not split into steps yet.
+sees it.
+
+Stepped highlighting, `code-line-numbers="|1-2|4"`, starts with the first
+group and moves the highlight one group per step; a `fragment-index` on the
+block gives its steps that index and the ones after it, as in Reveal.
+codefocus works too: while a fragment with `data-code-focus="2-3"` is the
+current step, those lines of the slide's first code block (or the
+`data-code-block="N"`-th) are highlighted. In the default final-state PDF,
+every group of a stepped highlight is highlighted at once.
 
 ## Known limitations
 

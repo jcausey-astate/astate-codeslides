@@ -974,6 +974,99 @@ local function pauses_to_fragments(body)
   return out
 end
 
+-- Stepped line highlighting, `code-line-numbers="1-2|3-4"`.  Reveal (via
+-- Quarto's line-highlight plugin) shows the block with the first group
+-- highlighted and appends a clone per later group as a fragment, each its
+-- own step unless the block has a `fragment-index`, in which case the clones
+-- take that index and the ones after it.  Here the block becomes a
+-- container of those copies; each step page keeps only the latest one shown,
+-- so the code stays in place and only the highlight moves.
+local CODE_STEPS = 'astate-code-steps'
+local CODE_STEP = 'astate-code-step'
+local CODE_ORD = 'astate-code-ord'
+local SHOWN = 'astate-shown'
+
+local function highlight_groups(spec)
+  local groups = {}
+  for group in (spec .. '|'):gmatch('([^|]*)|') do
+    groups[#groups + 1] = group
+  end
+  return groups
+end
+
+-- Number the slide's code blocks (for codefocus's `data-code-block`) and
+-- split those with stepped highlighting.
+local function split_code_steps(blocks)
+  local ord = 0
+  return pandoc.Blocks(blocks):walk({
+    CodeBlock = function(cb)
+      ord = ord + 1
+      cb.attributes[CODE_ORD] = tostring(ord)
+      local spec = cb.attributes['code-line-numbers']
+      if spec == nil or not spec:find('|', 1, true) then
+        return cb
+      end
+      local groups = highlight_groups(spec)
+      local index = tonumber(cb.attributes['fragment-index']
+        or cb.attributes['data-fragment-index'] or '')
+      cb.attributes['fragment-index'] = nil
+      cb.attributes['data-fragment-index'] = nil
+      -- A code block that is itself a fragment: the container carries that.
+      local outer = pandoc.List({ CODE_STEPS })
+      if has(cb.classes, 'fragment') then
+        cb.classes = cb.classes:filter(function(c)
+          if c == 'fragment' or has(fragment_styles, c) then
+            outer:insert(c)
+            return false
+          end
+          return true
+        end)
+      end
+      local copies = pandoc.List()
+      for i, group in ipairs(groups) do
+        local copy = cb:clone()
+        copy.attributes['code-line-numbers'] = group
+        if i == 1 then
+          copies:insert(copy)
+        else
+          local attrs = {}
+          if index then
+            attrs['fragment-index'] = tostring(index + i - 2)
+          end
+          copies:insert(pandoc.Div({ copy },
+            pandoc.Attr('', { 'fragment', CODE_STEP }, attrs)))
+        end
+      end
+      local container = pandoc.Div(copies, pandoc.Attr('', outer))
+      if index and has(outer, 'fragment') then
+        container.attributes['fragment-index'] = tostring(index)
+      end
+      return container
+    end,
+  })
+end
+
+-- codefocus: a fragment with `data-code-focus="1-3"` highlights those lines
+-- of the slide's `data-code-block`-th code block (default the first) while it
+-- is the current step, replacing any other highlight.
+local function code_focus_at(blocks, step_of, k)
+  local focus = {}
+  local function scan(el)
+    if el.attr then
+      local seq = tonumber(el.attributes[FRAG_SEQ] or '')
+      local lines = el.attributes['data-code-focus'] or el.attributes['code-focus']
+      if seq and lines and step_of[seq] == k then
+        local n = tonumber(el.attributes['data-code-block']
+          or el.attributes['code-block'] or '1') or 1
+        focus[n] = lines
+      end
+    end
+    return nil
+  end
+  pandoc.Blocks(blocks):walk({ traverse = 'topdown', Block = scan, Inline = scan })
+  return focus
+end
+
 -- Quarto keeps some elements (figures, tables and callouts with a
 -- caption or id) as custom nodes: a placeholder div whose identifier,
 -- classes and attributes live in a side table keyed by the div's
@@ -1064,9 +1157,29 @@ end
 -- The slide's blocks as they stand at step `k`.  Identifiers are kept only
 -- when `keep_ids` is set (the slide's first page), so each label occurs once.
 local function blocks_at_step(blocks, step_of, k, keep_ids)
+  local focus = code_focus_at(blocks, step_of, k)
   local function apply(el, is_block)
     if not el.attr then
       return nil
+    end
+    if el.t == 'CodeBlock' then
+      local ord = tonumber(el.attributes[CODE_ORD] or '')
+      el.attributes[CODE_ORD] = nil
+      if ord and focus[ord] then
+        el.attributes['code-line-numbers'] = focus[ord]
+      end
+    end
+    -- Stepped highlighting: keep the latest copy shown (its fragment wrapper
+    -- has been visited already and marked).
+    local chosen
+    if el.t == 'Div' and has(el.classes, CODE_STEPS) then
+      chosen = el.content[1]
+      for i = 2, #el.content do
+        local c = el.content[i]
+        if c.t == 'Div' and c.attributes[SHOWN] == '1' then
+          chosen = c.content[1]
+        end
+      end
     end
     local attr = el
     local data = custom_data(el)
@@ -1077,7 +1190,7 @@ local function blocks_at_step(blocks, step_of, k, keep_ids)
     end
     local seq = tonumber(el.attributes[FRAG_SEQ] or '')
     if not seq then
-      return el
+      return chosen or el
     end
     local s = step_of[seq]
     el.attributes[FRAG_SEQ] = nil
@@ -1098,6 +1211,16 @@ local function blocks_at_step(blocks, step_of, k, keep_ids)
     end
     attr.classes = kept
 
+    if el.t == 'Div' and has(classes, CODE_STEP) then
+      el.attributes[SHOWN] = at_step(rule.shown, k, s) and '1' or '0'
+      return el
+    end
+    if chosen then
+      if at_step(rule.shown, k, s) then
+        return chosen
+      end
+      return wrap_blocks('#hide[', { chosen })
+    end
     if el.t == 'Div' and has(classes, LIST_ITEM) then
       if at_step(rule.shown, k, s) then
         return el.content
@@ -1133,7 +1256,7 @@ end
 -- it has no fragments.
 local function expand_steps(blocks, incremental)
   local numbered, step_of, steps =
-    number_fragments(mark_incremental(blocks, incremental))
+    number_fragments(mark_incremental(split_code_steps(blocks), incremental))
   if steps == 0 then
     return blocks
   end
